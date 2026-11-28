@@ -1,0 +1,2585 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VK Small Finance - दैनिक वसूली एवं सदस्य प्रबंधन पोर्टल</title>
+    <!-- Google Fonts: Inter & Noto Sans Devanagari -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        if (window.tailwind) {
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        fontFamily: {
+                            sans: ['"Noto Sans Devanagari"', 'Inter', 'system-ui', 'sans-serif'],
+                            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+                        }
+                    }
+                }
+            };
+        }
+    </script>
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: "Noto Sans Devanagari", "Inter", system-ui, -apple-system, sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            overflow-x: hidden;
+        }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+        .hidden-view { display: none !important; }
+
+        /* Modal backdrop */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(15, 23, 42, 0.68);
+            backdrop-filter: blur(3px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            z-index: 70;
+            overflow-y: auto;
+        }
+        .modal-backdrop.active {
+            display: flex;
+        }
+
+        /* Toast notifications */
+        #toast-container {
+            position: fixed;
+            bottom: 1.25rem;
+            right: 1.25rem;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            max-width: 92vw;
+        }
+        .toast-item {
+            background: #0f172a;
+            color: #ffffff;
+            border-left: 4px solid #10b981;
+            border-radius: 0.75rem;
+            padding: 0.85rem 1rem;
+            box-shadow: 0 14px 30px -6px rgba(15, 23, 42, 0.4);
+            animation: slideUpToast 0.2s ease-out;
+        }
+        @keyframes slideUpToast {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Print styles for Instant Digital Receipt */
+        @media print {
+            body * { visibility: hidden !important; }
+            #receipt-printable-area, #receipt-printable-area * { visibility: visible !important; }
+            #receipt-printable-area {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 20px;
+                background: #ffffff !important;
+                box-shadow: none !important;
+            }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+    <!-- Global Error Banner -->
+    <div id="global-error-banner" class="hidden bg-red-600 text-white px-4 py-2.5 text-xs sm:text-sm flex items-center justify-between gap-3">
+        <span id="global-error-text">सिस्टम में कोई त्रुटि आई है।</span>
+        <button type="button" onclick="resetDemoData(true)" class="bg-white text-red-700 font-bold px-3 py-1 rounded-lg text-xs shrink-0 cursor-pointer">
+            डेमो डेटा रीसेट करें
+        </button>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" aria-live="polite"></div>
+
+    <!-- ========================================================= -->
+    <!-- 1. DEDICATED LOGIN SCREEN (VK SMALL FINANCE)              -->
+    <!-- ========================================================= -->
+    <section id="login-screen" class="min-h-screen w-full bg-gradient-to-br from-slate-950 via-emerald-950 to-slate-900 flex items-center justify-center p-4 sm:p-6">
+        <div class="w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden">
+            <!-- Brand Header -->
+            <div class="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 px-6 py-7 text-white text-center">
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center text-2xl font-extrabold shadow-inner mb-3">
+                    ₹
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">VK Small Finance</h1>
+                <p class="text-emerald-100 text-xs sm:text-sm mt-1">
+                    दैनिक वसूली एवं सदस्य प्रबंधन पोर्टल
+                </p>
+                <div class="mt-3 inline-flex items-center gap-2 bg-black/20 px-3.5 py-1 rounded-full text-xs text-emerald-100">
+                    <span>आज की तारीख:</span>
+                    <strong id="login-today-label" class="font-semibold"></strong>
+                </div>
+            </div>
+
+            <div class="p-6 sm:p-8 space-y-7">
+                <!-- Login Form -->
+                <form id="login-form" onsubmit="handleLoginSubmit(event)" class="max-w-md mx-auto space-y-4">
+                    <div>
+                        <label for="login-userid" class="block text-xs sm:text-sm font-bold text-slate-700 mb-1.5">
+                            यूजर आईडी (User ID)
+                        </label>
+                        <input
+                            type="text"
+                            id="login-userid"
+                            required
+                            autocomplete="username"
+                            placeholder="उदा. admin, cashier1, mem101"
+                            class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-4 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
+                        >
+                    </div>
+
+                    <div>
+                        <label for="login-password" class="block text-xs sm:text-sm font-bold text-slate-700 mb-1.5">
+                            पासवर्ड (Password)
+                        </label>
+                        <div class="relative">
+                            <input
+                                type="password"
+                                id="login-password"
+                                required
+                                autocomplete="current-password"
+                                placeholder="अपना पासवर्ड दर्ज करें"
+                                class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-4 py-2.5 pr-14 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
+                            >
+                            <button
+                                type="button"
+                                onclick="toggleLoginPasswordVisibility()"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-600 hover:text-slate-900 px-2 py-1 rounded cursor-pointer"
+                            >
+                                देखें
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="login-error-msg" class="hidden rounded-xl bg-red-50 border border-red-200 text-red-700 px-3.5 py-2.5 text-xs sm:text-sm font-semibold"></div>
+
+                    <button
+                        type="submit"
+                        class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold py-3 px-4 text-sm sm:text-base shadow-lg shadow-emerald-600/25 transition cursor-pointer"
+                    >
+                        लॉगिन करें (Sign In)
+                    </button>
+                </form>
+
+                <!-- Quick Demo Login Cards -->
+                <div class="pt-6 border-t border-slate-200">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                            त्वरित डेमो लॉगिन कार्ड (Quick Demo Login)
+                        </span>
+                        <button
+                            type="button"
+                            onclick="resetDemoData(true)"
+                            class="text-xs font-bold text-amber-700 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1 rounded-lg transition cursor-pointer"
+                        >
+                            डेमो डेटा रीसेट करें
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <!-- Admin Demo Card -->
+                        <button
+                            type="button"
+                            onclick="quickDemoLogin('admin', 'admin123')"
+                            class="p-3.5 rounded-2xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-left transition cursor-pointer flex flex-col justify-between gap-2"
+                        >
+                            <div>
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-xs font-extrabold text-indigo-950">राजेश वर्मा - एडमिन</span>
+                                    <span class="text-[10px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-full">Admin</span>
+                                </div>
+                                <div class="text-xs font-mono text-indigo-800 mt-1">ID: admin • Pass: admin123</div>
+                            </div>
+                            <span class="text-[11px] font-bold text-indigo-700">एडमिन पोर्टल खोलें →</span>
+                        </button>
+
+                        <!-- Cashier 1 Demo Card -->
+                        <button
+                            type="button"
+                            onclick="quickDemoLogin('cashier1', 'cash123')"
+                            class="p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-left transition cursor-pointer flex flex-col justify-between gap-2"
+                        >
+                            <div>
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-xs font-extrabold text-emerald-950">अमित शर्मा - कैशियर</span>
+                                    <span class="text-[10px] font-bold bg-emerald-600 text-white px-2 py-0.5 rounded-full">Cashier 1</span>
+                                </div>
+                                <div class="text-xs font-mono text-emerald-800 mt-1">ID: cashier1 • Pass: cash123</div>
+                            </div>
+                            <span class="text-[11px] font-bold text-emerald-700">कैशियर 1 खोलें →</span>
+                        </button>
+
+                        <!-- Cashier 2 Demo Card -->
+                        <button
+                            type="button"
+                            onclick="quickDemoLogin('cashier2', 'cash233')"
+                            class="p-3.5 rounded-2xl border border-teal-200 bg-teal-50/70 hover:bg-teal-100 text-left transition cursor-pointer flex flex-col justify-between gap-2"
+                        >
+                            <div>
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-xs font-extrabold text-teal-950">विकास यादव - कैशियर</span>
+                                    <span class="text-[10px] font-bold bg-teal-600 text-white px-2 py-0.5 rounded-full">Cashier 2</span>
+                                </div>
+                                <div class="text-xs font-mono text-teal-800 mt-1">ID: cashier2 • Pass: cash233</div>
+                            </div>
+                            <span class="text-[11px] font-bold text-teal-700">कैशियर 2 खोलें →</span>
+                        </button>
+
+                        <!-- Member 1 (Today Pending) -->
+                        <button
+                            type="button"
+                            onclick="quickDemoLogin('mem101', '1234')"
+                            class="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/75 hover:bg-amber-100 text-left transition cursor-pointer flex flex-col justify-between gap-2"
+                        >
+                            <div>
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-xs font-extrabold text-amber-950">सुनील कुमार (दैनिक ₹500)</span>
+                                    <span class="text-[10px] font-bold bg-amber-600 text-white px-2 py-0.5 rounded-full">आज बाकी</span>
+                                </div>
+                                <div class="text-xs font-mono text-amber-900 mt-1">ID: mem101 • Pass: 1234</div>
+                                <div class="text-[11px] text-amber-800 mt-0.5">कैशियर: cashier1</div>
+                            </div>
+                            <span class="text-[11px] font-bold text-amber-800">QR पेमेंट टेस्ट करें →</span>
+                        </button>
+
+                        <!-- Member 2 (Today Pending) -->
+                        <button
+                            type="button"
+                            onclick="quickDemoLogin('mem102', '1234')"
+                            class="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/75 hover:bg-amber-100 text-left transition cursor-pointer flex flex-col justify-between gap-2"
+                        >
+                            <div>
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-xs font-extrabold text-amber-950">पूजा देवी (दैनिक ₹300)</span>
+                                    <span class="text-[10px] font-bold bg-amber-600 text-white px-2 py-0.5 rounded-full">आज बाकी</span>
+                                </div>
+                                <div class="text-xs font-mono text-amber-900 mt-1">ID: mem102 • Pass: 1234</div>
+                                <div class="text-[11px] text-amber-800 mt-0.5">कैशियर: cashier1</div>
+                            </div>
+                            <span class="text-[11px] font-bold text-amber-800">QR पेमेंट टेस्ट करें →</span>
+                        </button>
+
+                        <!-- Member 3 (Today Pending) -->
+                        <button
+                            type="button"
+                            onclick="quickDemoLogin('mem103', '1234')"
+                            class="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/75 hover:bg-amber-100 text-left transition cursor-pointer flex flex-col justify-between gap-2"
+                        >
+                            <div>
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-xs font-extrabold text-amber-950">राहुल वर्मा (दैनिक ₹1,000)</span>
+                                    <span class="text-[10px] font-bold bg-amber-600 text-white px-2 py-0.5 rounded-full">आज बाकी</span>
+                                </div>
+                                <div class="text-xs font-mono text-amber-900 mt-1">ID: mem103 • Pass: 1234</div>
+                                <div class="text-[11px] text-amber-800 mt-0.5">कैशियर: cashier2</div>
+                            </div>
+                            <span class="text-[11px] font-bold text-amber-800">QR पेमेंट टेस्ट करें →</span>
+                        </button>
+
+                        <!-- Member 4 (Today Already Paid) -->
+                        <button
+                            type="button"
+                            onclick="quickDemoLogin('mem104', '1234')"
+                            class="sm:col-span-2 lg:col-span-3 p-3.5 rounded-2xl border border-sky-200 bg-sky-50/75 hover:bg-sky-100 text-left transition cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-xs font-extrabold text-sky-950">कविता सिंह (दैनिक ₹200)</span>
+                                    <span class="text-[10px] font-bold bg-emerald-600 text-white px-2 py-0.5 rounded-full">आज जमा हो गया</span>
+                                </div>
+                                <div class="text-xs font-mono text-sky-900 mt-1">ID: mem104 • Pass: 1234 • कैशियर: cashier2</div>
+                            </div>
+                            <span class="text-xs font-bold text-sky-800">आज की रसीद देखें →</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 2. AUTHENTICATED PORTAL SHELL                             -->
+    <!-- ========================================================= -->
+    <div id="app-shell" class="hidden-view min-h-screen flex flex-col">
+        <!-- Header Bar -->
+        <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white font-extrabold text-lg flex items-center justify-center shrink-0">
+                        ₹
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-extrabold text-sm sm:text-base text-slate-900 truncate">VK Small Finance</span>
+                            <span id="header-role-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full"></span>
+                        </div>
+                        <p id="header-user-sub" class="text-xs text-slate-500 truncate"></p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    <span id="header-today-badge" class="hidden md:inline-block text-xs font-semibold bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg border border-slate-200"></span>
+                    <button
+                        type="button"
+                        onclick="resetDemoData(true)"
+                        class="hidden sm:inline-block rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs px-3 py-2 transition cursor-pointer"
+                    >
+                        डेमो डेटा रीसेट करें
+                    </button>
+                    <button
+                        type="button"
+                        onclick="handleLogout()"
+                        class="rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs sm:text-sm px-3.5 py-2 transition cursor-pointer"
+                    >
+                        लॉगआउट
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Body -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+            <!-- ===================================================== -->
+            <!-- A. MEMBER PORTAL                                      -->
+            <!-- ===================================================== -->
+            <section id="member-dashboard" class="hidden-view space-y-6">
+                <!-- Member Profile Card -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2.5 flex-wrap">
+                                <h2 id="member-card-name" class="text-xl sm:text-2xl font-extrabold text-slate-900"></h2>
+                                <span id="member-card-id" class="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200"></span>
+                                <span id="member-card-status" class="text-xs font-bold px-2.5 py-1 rounded-full"></span>
+                            </div>
+                            <p id="member-card-details" class="text-xs sm:text-sm text-slate-600"></p>
+                        </div>
+
+                        <div id="member-today-receipt-cta" class="hidden shrink-0">
+                            <button
+                                type="button"
+                                onclick="openTodayReceiptForCurrentMember()"
+                                class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 shadow-sm transition cursor-pointer"
+                            >
+                                आज की रसीद देखें
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 Member KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-2xl p-4 border border-emerald-200 bg-emerald-50/40 shadow-sm">
+                        <div class="text-xs font-bold text-emerald-900">कुल जमा राशि (Total Saved)</div>
+                        <div id="member-kpi-total-saved" class="text-2xl font-extrabold text-emerald-700 mt-1 tabular-nums">₹0</div>
+                        <div class="text-[11px] text-emerald-800 mt-1">ओपनिंग व सभी जमा शामिल</div>
+                    </div>
+
+                    <div id="member-kpi-today-card" class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <div class="text-xs font-bold text-slate-600">आज की स्थिति (Today's Status)</div>
+                        <div id="member-kpi-today-status" class="text-xl font-extrabold mt-1"></div>
+                        <div id="member-kpi-today-sub" class="text-[11px] text-slate-500 mt-1"></div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <div class="text-xs font-bold text-slate-600">कुल जमा दिन (Total Paid Days)</div>
+                        <div id="member-kpi-paid-days" class="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">0 दिन</div>
+                        <div class="text-[11px] text-slate-500 mt-1">सफल भुगतान एंट्री</div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <div class="text-xs font-bold text-slate-600">निर्धारित दैनिक किस्त</div>
+                        <div id="member-kpi-daily-plan" class="text-2xl font-extrabold text-indigo-700 mt-1 tabular-nums">₹0</div>
+                        <div class="text-[11px] text-slate-500 mt-1">प्रतिदिन बचत/किस्त</div>
+                    </div>
+                </div>
+
+                <!-- Same-Day Online QR Payment Card (Shown when today's payment is NOT yet paid) -->
+                <div id="member-same-day-qr-banner" class="hidden bg-gradient-to-r from-indigo-700 via-blue-700 to-emerald-700 rounded-2xl p-5 sm:p-6 text-white shadow-lg">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+                        <div class="space-y-1.5">
+                            <div class="inline-flex items-center gap-2 bg-white/15 px-3 py-0.5 rounded-full text-xs font-bold">
+                                <span>आज की तारीख:</span>
+                                <span id="qr-banner-date"></span>
+                            </div>
+                            <h3 class="text-lg sm:text-xl font-extrabold">
+                                आज का ऑनलाइन भुगतान करें (Same-Day QR)
+                            </h3>
+                            <p class="text-xs sm:text-sm text-white/90">
+                                मर्चेंट: <strong id="qr-banner-merchant"></strong> • UPI ID: <strong id="qr-banner-upi" class="font-mono"></strong> • आज की राशि: <strong id="qr-banner-amount" class="tabular-nums"></strong>
+                            </p>
+                            <p class="text-xs text-emerald-100">
+                                किसी UTR नंबर की आवश्यकता नहीं है — QR भुगतान के बाद सीधे रसीद जनरेट करें।
+                            </p>
+                        </div>
+
+                        <button
+                            type="button"
+                            onclick="openSameDayQrModal()"
+                            class="rounded-xl bg-white text-indigo-950 hover:bg-indigo-50 font-extrabold text-sm px-5 py-3 shadow-md transition cursor-pointer shrink-0"
+                        >
+                            आज का ऑनलाइन भुगतान करें
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Member Passbook Table -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-200">
+                        <h3 class="text-base sm:text-lg font-extrabold text-slate-900">मेरी पासबुक एवं भुगतान विवरण</h3>
+                        <p class="text-xs text-slate-500">सभी ऑनलाइन QR और कैश भुगतानों की सूची व रसीद</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] sm:text-xs font-bold text-slate-600 uppercase">
+                                    <th class="py-3 px-4">रसीद नंबर</th>
+                                    <th class="py-3 px-4">तारीख व समय</th>
+                                    <th class="py-3 px-4">माध्यम</th>
+                                    <th class="py-3 px-4">राशि</th>
+                                    <th class="py-3 px-4 text-right">रसीद</th>
+                                </tr>
+                            </thead>
+                            <tbody id="member-passbook-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================================================== -->
+            <!-- B. CASHIER PORTAL                                     -->
+            <!-- ===================================================== -->
+            <section id="cashier-dashboard" class="hidden-view space-y-6">
+                <!-- Cashier Header & Add Member CTA -->
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">कैशियर वसूली डैशबोर्ड</h2>
+                        <p id="cashier-subtitle" class="text-xs sm:text-sm text-slate-500 mt-0.5"></p>
+                    </div>
+                    <button
+                        type="button"
+                        onclick="openCashierAddMemberModal()"
+                        class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 shadow-sm transition cursor-pointer self-start md:self-auto"
+                    >
+                        + नया सदस्य जोड़ें (New Member)
+                    </button>
+                </div>
+
+                <!-- 4 Cashier KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-2xl p-4 border border-amber-200 bg-amber-50/40 shadow-sm">
+                        <div class="text-xs font-bold text-amber-900">आज हाथ में कुल कैश</div>
+                        <div id="cashier-kpi-cash-in-hand" class="text-2xl font-extrabold text-amber-700 mt-1 tabular-nums">₹0</div>
+                        <div id="cashier-kpi-collected-today" class="text-[11px] text-amber-800 mt-1">आज नकद वसूली: ₹0</div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 border border-sky-200 bg-sky-50/40 shadow-sm">
+                        <div class="text-xs font-bold text-sky-900">आज ऑनलाइन जमा (QR)</div>
+                        <div id="cashier-kpi-online-today" class="text-2xl font-extrabold text-sky-700 mt-1 tabular-nums">0 सदस्य</div>
+                        <div id="cashier-kpi-online-amount" class="text-[11px] text-sky-800 mt-1">राशि: ₹0</div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 border border-emerald-200 bg-emerald-50/40 shadow-sm">
+                        <div class="text-xs font-bold text-emerald-900">आज वसूले गए सदस्य</div>
+                        <div id="cashier-kpi-cash-members" class="text-2xl font-extrabold text-emerald-700 mt-1 tabular-nums">0 सदस्य</div>
+                        <div class="text-[11px] text-emerald-800 mt-1">कैश एंट्री पूर्ण</div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <div class="text-xs font-bold text-slate-600">कुल आवंटित सदस्य</div>
+                        <div id="cashier-kpi-assigned-total" class="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">0 सदस्य</div>
+                        <div id="cashier-kpi-pending-total" class="text-[11px] text-rose-600 font-semibold mt-1">0 आज बाकी</div>
+                    </div>
+                </div>
+
+                <!-- Cashier Assigned Members List -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">आज की सदस्य वसूली सूची</h3>
+                            <p class="text-xs text-slate-500">ऑनलाइन जमा सदस्यों पर "आज जमा हो चुका (ऑनलाइन)" दिखेगा ताकि दोबारा कैश न लिया जाए</p>
+                        </div>
+                        <input
+                            type="text"
+                            id="cashier-search-input"
+                            oninput="renderCashierDashboard()"
+                            placeholder="सदस्य नाम या ID खोजें..."
+                            class="rounded-xl border border-slate-300 px-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        >
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] sm:text-xs font-bold text-slate-600 uppercase">
+                                    <th class="py-3 px-4">सदस्य / ID / मोबाइल</th>
+                                    <th class="py-3 px-4">दैनिक किस्त</th>
+                                    <th class="py-3 px-4">कुल जमा</th>
+                                    <th class="py-3 px-4">आज की स्थिति</th>
+                                    <th class="py-3 px-4 text-right">कार्रवाई</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cashier-members-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================================================== -->
+            <!-- C. ADMIN PORTAL                                       -->
+            <!-- ===================================================== -->
+            <section id="admin-dashboard" class="hidden-view space-y-6">
+                <!-- Admin Header & Quick Controls -->
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">एडमिन डैशबोर्ड — VK Small Finance</h2>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            दैनिक कलेक्शन, कैशियर सेटलमेंट, UPI QR सेटिंग्स, सदस्य/कैशियर प्रबंधन और लेनदेन लेजर
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <button
+                            type="button"
+                            onclick="openUpiSettingsModal()"
+                            class="rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm px-4 py-2.5 shadow-sm transition cursor-pointer"
+                        >
+                            UPI QR सेटिंग्स
+                        </button>
+                        <button
+                            type="button"
+                            onclick="openAdminCreateUserModal('cashier')"
+                            class="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 shadow-sm transition cursor-pointer"
+                        >
+                            + नया कैशियर
+                        </button>
+                        <button
+                            type="button"
+                            onclick="openAdminCreateUserModal('member')"
+                            class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 shadow-sm transition cursor-pointer"
+                        >
+                            + नया सदस्य
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 Top Admin Summary Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <div class="text-xs font-bold text-slate-600">आज कुल कलेक्शन</div>
+                        <div id="admin-kpi-today-collection" class="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">₹0</div>
+                        <div id="admin-kpi-today-tx-count" class="text-[11px] text-emerald-700 font-semibold mt-1">0 लेनदेन आज</div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 border border-amber-200 bg-amber-50/40 shadow-sm">
+                        <div class="text-xs font-bold text-amber-900">आज कैशियर के पास कैश</div>
+                        <div id="admin-kpi-cashier-cash" class="text-2xl font-extrabold text-amber-700 mt-1 tabular-nums">₹0</div>
+                        <div id="admin-kpi-settled-vault" class="text-[11px] text-amber-800 mt-1">तिजोरी में सेटल: ₹0</div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 border border-sky-200 bg-sky-50/40 shadow-sm">
+                        <div class="text-xs font-bold text-sky-900">आज सीधा ऑनलाइन (QR)</div>
+                        <div id="admin-kpi-direct-online" class="text-2xl font-extrabold text-sky-700 mt-1 tabular-nums">₹0</div>
+                        <div id="admin-kpi-active-upi" class="text-[11px] font-mono text-sky-800 mt-1 truncate"></div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 border border-emerald-200 bg-emerald-50/40 shadow-sm">
+                        <div class="text-xs font-bold text-emerald-900">कुल सदस्य जमा</div>
+                        <div id="admin-kpi-total-member-deposits" class="text-2xl font-extrabold text-emerald-700 mt-1 tabular-nums">₹0</div>
+                        <div id="admin-kpi-member-counts" class="text-[11px] text-emerald-800 mt-1">0 सक्रिय सदस्य</div>
+                    </div>
+                </div>
+
+                <!-- Cashier Collection & Settlement Section -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-200">
+                        <h3 class="text-base sm:text-lg font-extrabold text-slate-900">कैशियर वसूली एवं कैश सेटलमेंट</h3>
+                        <p class="text-xs text-slate-500">प्रत्येक कैशियर का हाथ में मौजूद कैश, आज की सीधी ऑनलाइन वसूली और सेटलमेंट बटन</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] sm:text-xs font-bold text-slate-600 uppercase">
+                                    <th class="py-3 px-4">कैशियर / ID / क्षेत्र</th>
+                                    <th class="py-3 px-4">आज नकद वसूली</th>
+                                    <th class="py-3 px-4">हाथ में कैश (Cash in Hand)</th>
+                                    <th class="py-3 px-4">आज सीधा ऑनलाइन (QR)</th>
+                                    <th class="py-3 px-4 text-right">सेटलमेंट</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-cashier-settlement-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Admin Navigation Tabs -->
+                <div class="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
+                    <button
+                        type="button"
+                        id="admin-tab-members"
+                        onclick="switchAdminTab('members')"
+                        class="rounded-xl px-4 py-2 text-xs sm:text-sm font-extrabold bg-emerald-600 text-white transition cursor-pointer"
+                    >
+                        सदस्य प्रबंधन (Members)
+                    </button>
+                    <button
+                        type="button"
+                        id="admin-tab-cashiers"
+                        onclick="switchAdminTab('cashiers')"
+                        class="rounded-xl px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                    >
+                        कैशियर प्रबंधन (Cashiers)
+                    </button>
+                    <button
+                        type="button"
+                        id="admin-tab-transactions"
+                        onclick="switchAdminTab('transactions')"
+                        class="rounded-xl px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                    >
+                        लेनदेन व पासबुक (Transactions)
+                    </button>
+                </div>
+
+                <!-- Admin Tab 1: Members Management -->
+                <div id="admin-panel-members" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                        <div>
+                            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">सभी सदस्य (Members Directory)</h3>
+                            <p class="text-xs text-slate-500">कैशियर असाइन करें, स्थिति Active/Blocked बदलें, या पासबुक देखें</p>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2.5">
+                            <input
+                                type="text"
+                                id="admin-member-filter-text"
+                                oninput="renderAdminMembersSection()"
+                                placeholder="नाम, ID या मोबाइल खोजें..."
+                                class="rounded-xl border border-slate-300 px-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            >
+                            <select
+                                id="admin-member-filter-cashier"
+                                onchange="renderAdminMembersSection()"
+                                class="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            ></select>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] sm:text-xs font-bold text-slate-600 uppercase">
+                                    <th class="py-3 px-4">सदस्य / ID / फोन</th>
+                                    <th class="py-3 px-4">आवंटित कैशियर</th>
+                                    <th class="py-3 px-4">दैनिक किस्त</th>
+                                    <th class="py-3 px-4">कुल जमा</th>
+                                    <th class="py-3 px-4">आज / खाता स्थिति</th>
+                                    <th class="py-3 px-4 text-right">कार्रवाई</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-members-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Admin Tab 2: Cashiers Management & Settlement Log -->
+                <div id="admin-panel-cashiers" class="hidden space-y-6">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-200">
+                            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">सभी कैशियर खाते (Cashier Accounts)</h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] sm:text-xs font-bold text-slate-600 uppercase">
+                                        <th class="py-3 px-4">कैशियर / ID / पासवर्ड</th>
+                                        <th class="py-3 px-4">क्षेत्र</th>
+                                        <th class="py-3 px-4">सदस्य संख्या</th>
+                                        <th class="py-3 px-4">स्थिति</th>
+                                        <th class="py-3 px-4 text-right">कार्रवाई</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-cashiers-manage-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-200">
+                            <h3 class="text-base font-extrabold text-slate-900">कैश सेटलमेंट इतिहास (Settlement History)</h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] sm:text-xs font-bold text-slate-600 uppercase">
+                                        <th class="py-3 px-4">सेटलमेंट ID</th>
+                                        <th class="py-3 px-4">कैशियर</th>
+                                        <th class="py-3 px-4">प्राप्त राशि</th>
+                                        <th class="py-3 px-4">तारीख व समय</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-settlement-history-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Admin Tab 3: Filterable Transactions Ledger -->
+                <div id="admin-panel-transactions" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                        <div>
+                            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">सभी लेनदेन एवं पासबुक लेजर</h3>
+                            <p class="text-xs text-slate-500">तारीख, भुगतान माध्यम (कैश / ऑनलाइन QR) और कैशियर के अनुसार फ़िल्टर करें</p>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <input
+                                type="date"
+                                id="admin-tx-filter-date"
+                                onchange="renderAdminTransactionsSection()"
+                                class="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            >
+                            <select
+                                id="admin-tx-filter-mode"
+                                onchange="renderAdminTransactionsSection()"
+                                class="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            >
+                                <option value="ALL">सभी माध्यम</option>
+                                <option value="ONLINE_QR">ऑनलाइन QR (ONLINE_QR)</option>
+                                <option value="CASH">कैश वसूली (CASH)</option>
+                            </select>
+                            <select
+                                id="admin-tx-filter-cashier"
+                                onchange="renderAdminTransactionsSection()"
+                                class="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            ></select>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] sm:text-xs font-bold text-slate-600 uppercase">
+                                    <th class="py-3 px-4">रसीद ID</th>
+                                    <th class="py-3 px-4">तारीख व समय</th>
+                                    <th class="py-3 px-4">सदस्य</th>
+                                    <th class="py-3 px-4">कैशियर</th>
+                                    <th class="py-3 px-4">माध्यम</th>
+                                    <th class="py-3 px-4">राशि</th>
+                                    <th class="py-3 px-4 text-right">रसीद</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-transactions-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODALS                                                    -->
+    <!-- ========================================================= -->
+
+    <!-- 1. Same-Day Online QR Payment Modal (NO UTR INPUT) -->
+    <div id="modal-same-day-qr" class="modal-backdrop" onclick="backdropClose(event, 'modal-same-day-qr')">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="text-lg font-extrabold text-slate-900">आज का ऑनलाइन QR भुगतान</h3>
+                <button type="button" onclick="closeModal('modal-same-day-qr')" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2 cursor-pointer">✕</button>
+            </div>
+
+            <div class="mt-4 space-y-4">
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-center space-y-2">
+                    <div id="qr-modal-merchant" class="text-sm font-extrabold text-slate-900">VK Small Finance</div>
+                    <div id="qr-modal-date" class="text-xs font-semibold text-indigo-700"></div>
+
+                    <!-- Self-contained SVG QR Matrix -->
+                    <div id="qr-svg-container" class="flex justify-center py-2"></div>
+
+                    <div class="text-xs text-slate-600">
+                        UPI ID: <span id="qr-modal-upi" class="font-mono font-bold text-slate-900 bg-white border border-slate-200 px-2.5 py-0.5 rounded"></span>
+                    </div>
+
+                    <div class="pt-1">
+                        <label for="qr-payment-amount-input" class="block text-xs font-bold text-slate-700 mb-1">
+                            आज की भुगतान राशि (₹)
+                        </label>
+                        <input
+                            type="number"
+                            id="qr-payment-amount-input"
+                            min="1"
+                            step="1"
+                            oninput="refreshQrPayloadPreview()"
+                            class="w-40 mx-auto block text-center rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-base font-extrabold text-emerald-700 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        >
+                    </div>
+                </div>
+
+                <p class="text-xs text-slate-600 text-center">
+                    QR कोड स्कैन कर भुगतान पूरा करने के बाद नीचे दिए गए बटन पर क्लिक करें — बिना किसी UTR के तुरंत रसीद बन जाएगी।
+                </p>
+
+                <button
+                    type="button"
+                    onclick="confirmSameDayOnlineQrPayment()"
+                    class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-extrabold text-sm py-3 px-4 shadow-md transition cursor-pointer"
+                >
+                    भुगतान हो गया — आज की रसीद जनरेट करें
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Instant Digital Receipt Modal -->
+    <div id="modal-receipt" class="modal-backdrop" onclick="backdropClose(event, 'modal-receipt')">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div id="receipt-printable-area" class="space-y-4">
+                <div class="text-center border-b border-dashed border-slate-300 pb-3">
+                    <span class="inline-block text-[11px] font-extrabold bg-emerald-100 text-emerald-800 px-3 py-0.5 rounded-full">
+                        भुगतान पूर्ण
+                    </span>
+                    <h3 id="rcp-title" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1.5">
+                        VK Small Finance — ऑनलाइन भुगतान रसीद
+                    </h3>
+                    <p id="rcp-no" class="text-xs font-mono text-slate-500 mt-0.5"></p>
+                </div>
+
+                <div class="bg-emerald-50/75 border border-emerald-200 rounded-xl p-3.5 text-center">
+                    <div class="text-xs font-semibold text-emerald-900">भुगतान की गई राशि</div>
+                    <div id="rcp-amount" class="text-2xl font-extrabold text-emerald-700 tabular-nums mt-0.5">₹0</div>
+                </div>
+
+                <dl class="space-y-2 text-xs sm:text-sm">
+                    <div class="flex justify-between gap-2">
+                        <dt class="text-slate-500">सदस्य नाम व ID:</dt>
+                        <dd id="rcp-member" class="font-bold text-slate-900 text-right"></dd>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                        <dt class="text-slate-500">भुगतान माध्यम:</dt>
+                        <dd id="rcp-mode" class="font-bold text-slate-900 text-right"></dd>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                        <dt class="text-slate-500">तारीख व समय:</dt>
+                        <dd id="rcp-datetime" class="font-semibold text-slate-800 text-right"></dd>
+                    </div>
+                    <div class="flex justify-between gap-2 pt-2 border-t border-slate-200">
+                        <dt class="text-slate-700 font-bold">अपडेटेड कुल जमा राशि:</dt>
+                        <dd id="rcp-updated-balance" class="font-extrabold text-emerald-700 tabular-nums text-right"></dd>
+                    </div>
+                </dl>
+            </div>
+
+            <div class="no-print flex flex-wrap items-center justify-end gap-2 mt-5 pt-4 border-t border-slate-100">
+                <button
+                    type="button"
+                    onclick="window.print()"
+                    class="rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 font-bold text-xs px-3.5 py-2 cursor-pointer"
+                >
+                    प्रिंट / PDF सेव करें
+                </button>
+                <button
+                    type="button"
+                    onclick="shareReceiptViaWhatsApp()"
+                    class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-2 cursor-pointer"
+                >
+                    WhatsApp पर रसीद साझा करें
+                </button>
+                <button
+                    type="button"
+                    onclick="closeModal('modal-receipt')"
+                    class="rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-4 py-2 cursor-pointer"
+                >
+                    बंद करें
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Cashier Collect Cash Modal -->
+    <div id="modal-collect-cash" class="modal-backdrop" onclick="backdropClose(event, 'modal-collect-cash')">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="text-lg font-extrabold text-slate-900">कैश जमा करें</h3>
+                <button type="button" onclick="closeModal('modal-collect-cash')" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2 cursor-pointer">✕</button>
+            </div>
+            <form id="collect-cash-form" onsubmit="handleCollectCashSubmit(event)" class="mt-4 space-y-4">
+                <input type="hidden" id="collect-cash-member-id">
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs sm:text-sm">
+                    <div id="collect-cash-member-title" class="font-extrabold text-emerald-950"></div>
+                    <div id="collect-cash-member-sub" class="text-emerald-800 mt-0.5"></div>
+                </div>
+                <div>
+                    <label for="collect-cash-amount-input" class="block text-xs font-bold text-slate-700 mb-1">प्राप्त कैश राशि (₹) *</label>
+                    <input
+                        type="number"
+                        id="collect-cash-amount-input"
+                        min="1"
+                        step="1"
+                        required
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    >
+                </div>
+                <div class="flex justify-end gap-2.5 pt-2">
+                    <button type="button" onclick="closeModal('modal-collect-cash')" class="rounded-xl border border-slate-300 px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer">रद्द करें</button>
+                    <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 text-xs sm:text-sm font-bold shadow cursor-pointer">कैश दर्ज करें</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. Add Member Modal (Used by Cashier & Admin) -->
+    <div id="modal-add-member" class="modal-backdrop" onclick="backdropClose(event, 'modal-add-member')">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 id="add-member-title" class="text-lg font-extrabold text-slate-900">नया सदस्य जोड़ें</h3>
+                <button type="button" onclick="closeModal('modal-add-member')" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2 cursor-pointer">✕</button>
+            </div>
+            <form id="add-member-form" onsubmit="handleCreateMemberSubmit(event)" class="mt-4 space-y-3.5">
+                <input type="hidden" id="add-member-origin">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="m-input-name" class="block text-xs font-bold text-slate-700 mb-1">सदस्य का नाम *</label>
+                        <input type="text" id="m-input-name" required placeholder="उदा. अंकित गुप्ता" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label for="m-input-mobile" class="block text-xs font-bold text-slate-700 mb-1">मोबाइल नंबर *</label>
+                        <input type="tel" id="m-input-mobile" required pattern="[0-9]{10}" placeholder="10 अंकों का नंबर" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="m-input-id" class="block text-xs font-bold text-slate-700 mb-1">लॉगिन आईडी *</label>
+                        <input type="text" id="m-input-id" required placeholder="उदा. mem105" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label for="m-input-password" class="block text-xs font-bold text-slate-700 mb-1">पासवर्ड *</label>
+                        <input type="text" id="m-input-password" required value="1234" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="m-input-daily" class="block text-xs font-bold text-slate-700 mb-1">दैनिक किस्त (₹) *</label>
+                        <input type="number" id="m-input-daily" min="10" step="10" required value="200" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label for="m-input-opening" class="block text-xs font-bold text-slate-700 mb-1">ओपनिंग बैलेंस (₹)</label>
+                        <input type="number" id="m-input-opening" min="0" step="10" value="0" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div id="m-cashier-select-wrapper">
+                    <label for="m-input-cashier" class="block text-xs font-bold text-slate-700 mb-1">कैशियर चुनें *</label>
+                    <select id="m-input-cashier" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+                </div>
+                <div id="add-member-error" class="hidden rounded-xl bg-red-50 border border-red-200 text-red-700 px-3 py-2 text-xs font-semibold"></div>
+                <div class="flex justify-end gap-2.5 pt-2">
+                    <button type="button" onclick="closeModal('modal-add-member')" class="rounded-xl border border-slate-300 px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer">रद्द करें</button>
+                    <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 text-xs sm:text-sm font-bold shadow cursor-pointer">सदस्य सेव करें</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. Admin Create Cashier Modal -->
+    <div id="modal-add-cashier" class="modal-backdrop" onclick="backdropClose(event, 'modal-add-cashier')">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="text-lg font-extrabold text-slate-900">नया कैशियर बनाएं</h3>
+                <button type="button" onclick="closeModal('modal-add-cashier')" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2 cursor-pointer">✕</button>
+            </div>
+            <form id="add-cashier-form" onsubmit="handleCreateCashierSubmit(event)" class="mt-4 space-y-3.5">
+                <div>
+                    <label for="c-input-name" class="block text-xs font-bold text-slate-700 mb-1">कैशियर का नाम *</label>
+                    <input type="text" id="c-input-name" required placeholder="उदा. दीपक तिवारी" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label for="c-input-area" class="block text-xs font-bold text-slate-700 mb-1">वसूली क्षेत्र (Area) *</label>
+                    <input type="text" id="c-input-area" required placeholder="उदा. मुख्य बाजार / बस स्टैंड" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="c-input-id" class="block text-xs font-bold text-slate-700 mb-1">लॉगिन ID *</label>
+                        <input type="text" id="c-input-id" required placeholder="उदा. cashier3" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label for="c-input-password" class="block text-xs font-bold text-slate-700 mb-1">पासवर्ड *</label>
+                        <input type="text" id="c-input-password" required value="cash123" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+                <div id="add-cashier-error" class="hidden rounded-xl bg-red-50 border border-red-200 text-red-700 px-3 py-2 text-xs font-semibold"></div>
+                <div class="flex justify-end gap-2.5 pt-2">
+                    <button type="button" onclick="closeModal('modal-add-cashier')" class="rounded-xl border border-slate-300 px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer">रद्द करें</button>
+                    <button type="submit" class="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 text-xs sm:text-sm font-bold shadow cursor-pointer">कैशियर बनाएं</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 6. Admin UPI QR Settings Modal -->
+    <div id="modal-upi-settings" class="modal-backdrop" onclick="backdropClose(event, 'modal-upi-settings')">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="text-lg font-extrabold text-slate-900">UPI QR सेटिंग्स</h3>
+                <button type="button" onclick="closeModal('modal-upi-settings')" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2 cursor-pointer">✕</button>
+            </div>
+            <form id="upi-settings-form" onsubmit="handleSaveUpiSettings(event)" class="mt-4 space-y-3.5">
+                <div>
+                    <label for="upi-merchant-input" class="block text-xs font-bold text-slate-700 mb-1">मर्चेंट नाम *</label>
+                    <input type="text" id="upi-merchant-input" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label for="upi-id-input" class="block text-xs font-bold text-slate-700 mb-1">UPI ID *</label>
+                    <input type="text" id="upi-id-input" required placeholder="vksmallfinance@upi" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="flex justify-end gap-2.5 pt-2">
+                    <button type="button" onclick="closeModal('modal-upi-settings')" class="rounded-xl border border-slate-300 px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer">रद्द करें</button>
+                    <button type="submit" class="rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-5 py-2 text-xs sm:text-sm font-bold cursor-pointer">सेव करें</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 7. Admin Member Passbook Modal -->
+    <div id="modal-member-passbook" class="modal-backdrop" onclick="backdropClose(event, 'modal-member-passbook')">
+        <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                    <h3 id="admin-pb-title" class="text-lg font-extrabold text-slate-900">सदस्य पासबुक</h3>
+                    <p id="admin-pb-sub" class="text-xs text-slate-500"></p>
+                </div>
+                <button type="button" onclick="closeModal('modal-member-passbook')" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2 cursor-pointer">✕</button>
+            </div>
+            <div class="mt-4 overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
+                            <th class="py-2.5 px-3">रसीद</th>
+                            <th class="py-2.5 px-3">तारीख व समय</th>
+                            <th class="py-2.5 px-3">माध्यम</th>
+                            <th class="py-2.5 px-3 text-right">राशि</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-pb-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- JAVASCRIPT APPLICATION LOGIC                              -->
+    <!-- ========================================================= -->
+    <script>
+        'use strict';
+
+        // Global error boundary fallback
+        window.addEventListener('error', function (err) {
+            const banner = document.getElementById('global-error-banner');
+            const msg = document.getElementById('global-error-text');
+            if (banner && msg) {
+                msg.textContent = 'त्रुटि: ' + (err && err.message ? err.message : 'अज्ञात समस्या');
+                banner.classList.remove('hidden');
+            }
+        });
+
+        // 1. Safe Storage Wrappers (never throw SecurityError / QuotaExceededError)
+        const memoryStorageFallback = {
+            local: new Map(),
+            session: new Map()
+        };
+
+        const SafeStorage = {
+            getLocal(key) {
+                try {
+                    return window.localStorage.getItem(key);
+                } catch (_e) {
+                    return memoryStorageFallback.local.has(key) ? memoryStorageFallback.local.get(key) : null;
+                }
+            },
+            setLocal(key, value) {
+                try {
+                    window.localStorage.setItem(key, value);
+                    return true;
+                } catch (_e) {
+                    memoryStorageFallback.local.set(key, value);
+                    return false;
+                }
+            },
+            removeLocal(key) {
+                try {
+                    window.localStorage.removeItem(key);
+                } catch (_e) {
+                    memoryStorageFallback.local.delete(key);
+                }
+            },
+            getSession(key) {
+                try {
+                    return window.sessionStorage.getItem(key);
+                } catch (_e) {
+                    return memoryStorageFallback.session.has(key) ? memoryStorageFallback.session.get(key) : null;
+                }
+            },
+            setSession(key, value) {
+                try {
+                    window.sessionStorage.setItem(key, value);
+                    return true;
+                } catch (_e) {
+                    memoryStorageFallback.session.set(key, value);
+                    return false;
+                }
+            },
+            removeSession(key) {
+                try {
+                    window.sessionStorage.removeItem(key);
+                } catch (_e) {
+                    memoryStorageFallback.session.delete(key);
+                }
+            }
+        };
+
+        const DB_KEY = 'vk_small_finance_db_v3';
+        const SESSION_KEY = 'vk_small_finance_session_v3';
+
+        function computeTodayIso() {
+            const d = new Date();
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function computeTodayHindi() {
+            return new Date().toLocaleDateString('hi-IN', {
+                day: '2-digit',
+                month: 'long',
+                year: 'numeric'
+            });
+        }
+
+        function computeCurrentTimeHindi() {
+            return new Date().toLocaleTimeString('hi-IN', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        const TODAY_ISO = computeTodayIso();
+        const TODAY_HINDI = computeTodayHindi();
+
+        function formatINR(amount) {
+            const val = Number.isFinite(Number(amount)) ? Math.round(Number(amount)) : 0;
+            return '₹' + val.toLocaleString('en-IN');
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Default Seed Data with exact requested Hindi personas & credentials
+        function createSeedDatabase() {
+            return {
+                admin: {
+                    id: 'admin',
+                    password: 'admin123',
+                    name: 'राजेश वर्मा',
+                    roleLabel: 'एडमिन',
+                    vaultSettledTotal: 8500
+                },
+                upiSettings: {
+                    merchantName: 'VK Small Finance',
+                    upiId: 'vksmallfinance@upi'
+                },
+                cashiers: [
+                    {
+                        id: 'cashier1',
+                        password: 'cash123',
+                        name: 'अमित शर्मा',
+                        area: 'सदर बाजार व मुख्य मार्ग',
+                        active: true,
+                        cashInHand: 0
+                    },
+                    {
+                        id: 'cashier2',
+                        password: 'cash233',
+                        name: 'विकास यादव',
+                        area: 'गांधी चौक व स्टेशन रोड',
+                        active: true,
+                        cashInHand: 0
+                    }
+                ],
+                members: [
+                    {
+                        id: 'mem101',
+                        password: '1234',
+                        name: 'सुनील कुमार',
+                        mobile: '9811100101',
+                        dailyAmount: 500,
+                        openingBalance: 6500,
+                        cashierId: 'cashier1',
+                        status: 'ACTIVE',
+                        addedBy: 'admin'
+                    },
+                    {
+                        id: 'mem102',
+                        password: '1234',
+                        name: 'पूजा देवी',
+                        mobile: '9811100102',
+                        dailyAmount: 300,
+                        openingBalance: 4200,
+                        cashierId: 'cashier1',
+                        status: 'ACTIVE',
+                        addedBy: 'admin'
+                    },
+                    {
+                        id: 'mem103',
+                        password: '1234',
+                        name: 'राहुल वर्मा',
+                        mobile: '9811100103',
+                        dailyAmount: 1000,
+                        openingBalance: 9000,
+                        cashierId: 'cashier2',
+                        status: 'ACTIVE',
+                        addedBy: 'admin'
+                    },
+                    {
+                        id: 'mem104',
+                        password: '1234',
+                        name: 'कविता सिंह',
+                        mobile: '9811100104',
+                        dailyAmount: 200,
+                        openingBalance: 5400,
+                        cashierId: 'cashier2',
+                        status: 'ACTIVE',
+                        addedBy: 'admin'
+                    }
+                ],
+                // Pre-populated today's paid transaction for mem104 so कविता सिंह starts as "आज जमा हो गया"
+                transactions: [
+                    {
+                        id: 'RCP-2026-104',
+                        memberId: 'mem104',
+                        cashierId: 'cashier2',
+                        amount: 200,
+                        mode: 'ONLINE_QR',
+                        date: TODAY_ISO,
+                        dateHindi: TODAY_HINDI,
+                        timeHindi: '08:45 AM'
+                    }
+                ],
+                settlements: [
+                    {
+                        id: 'STL-701',
+                        cashierId: 'cashier1',
+                        cashierName: 'अमित शर्मा',
+                        amount: 8500,
+                        dateHindi: TODAY_HINDI,
+                        timeHindi: '07:15 AM'
+                    }
+                ]
+            };
+        }
+
+        function loadDatabase() {
+            const raw = SafeStorage.getLocal(DB_KEY);
+            if (!raw) return createSeedDatabase();
+            try {
+                const parsed = JSON.parse(raw);
+                const seed = createSeedDatabase();
+                if (!parsed || typeof parsed !== 'object' || !parsed.admin || !Array.isArray(parsed.cashiers) || !Array.isArray(parsed.members)) {
+                    return seed;
+                }
+                return {
+                    admin: { ...seed.admin, ...parsed.admin },
+                    upiSettings: { ...seed.upiSettings, ...(parsed.upiSettings || {}) },
+                    cashiers: parsed.cashiers,
+                    members: parsed.members,
+                    transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+                    settlements: Array.isArray(parsed.settlements) ? parsed.settlements : []
+                };
+            } catch (_e) {
+                return createSeedDatabase();
+            }
+        }
+
+        function persistDatabase() {
+            SafeStorage.setLocal(DB_KEY, JSON.stringify(db));
+        }
+
+        function loadSession() {
+            const raw = SafeStorage.getSession(SESSION_KEY);
+            if (!raw) return null;
+            try {
+                const s = JSON.parse(raw);
+                return s && s.role && s.userId ? s : null;
+            } catch (_e) {
+                return null;
+            }
+        }
+
+        function persistSession(sess) {
+            if (sess) {
+                SafeStorage.setSession(SESSION_KEY, JSON.stringify(sess));
+            } else {
+                SafeStorage.removeSession(SESSION_KEY);
+            }
+        }
+
+        let db = loadDatabase();
+        let session = loadSession();
+        let lastReceiptId = null;
+        let activeAdminTab = 'members';
+
+        function resetDemoData(showNotice = false) {
+            db = createSeedDatabase();
+            persistDatabase();
+            session = null;
+            persistSession(null);
+            document.getElementById('global-error-banner').classList.add('hidden');
+            showLoginView();
+            if (showNotice) {
+                showToast('डेमो डेटा रीसेट', 'VK Small Finance का प्रारंभिक डेमो डेटा लोड कर दिया गया है।');
+            }
+        }
+
+        function showToast(title, message) {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = 'toast-item';
+            toast.innerHTML = `<div class="text-xs font-extrabold text-emerald-300">${escapeHtml(title)}</div><div class="text-xs text-slate-100 mt-0.5">${escapeHtml(message)}</div>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                if (toast.parentNode) toast.parentNode.removeChild(toast);
+            }, 3400);
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('active');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('active');
+        }
+
+        function backdropClose(event, id) {
+            if (event.target && event.target.id === id) {
+                closeModal(id);
+            }
+        }
+
+        // =========================================================
+        // LOGIN & AUTHENTICATION
+        // =========================================================
+        function toggleLoginPasswordVisibility() {
+            const inp = document.getElementById('login-password');
+            if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+        }
+
+        function setLoginError(msg) {
+            const box = document.getElementById('login-error-msg');
+            if (!box) return;
+            if (!msg) {
+                box.classList.add('hidden');
+                box.textContent = '';
+            } else {
+                box.textContent = msg;
+                box.classList.remove('hidden');
+            }
+        }
+
+        function verifyCredentials(rawId, rawPass) {
+            const id = String(rawId || '').trim();
+            const pass = String(rawPass || '');
+
+            if (!id || !pass) {
+                return { ok: false, error: 'कृपया यूजर आईडी और पासवर्ड दर्ज करें।' };
+            }
+
+            if (id.toLowerCase() === db.admin.id.toLowerCase()) {
+                if (pass === db.admin.password) {
+                    return { ok: true, session: { role: 'admin', userId: db.admin.id, name: db.admin.name } };
+                }
+                return { ok: false, error: 'एडमिन पासवर्ड गलत है।' };
+            }
+
+            const cashier = db.cashiers.find(c => c.id.toLowerCase() === id.toLowerCase());
+            if (cashier) {
+                if (!cashier.active) {
+                    return { ok: false, error: 'यह कैशियर आईडी ब्लॉक है। एडमिन से संपर्क करें।' };
+                }
+                if (pass === cashier.password) {
+                    return { ok: true, session: { role: 'cashier', userId: cashier.id, name: cashier.name } };
+                }
+                return { ok: false, error: 'कैशियर पासवर्ड गलत है।' };
+            }
+
+            const member = db.members.find(m => m.id.toLowerCase() === id.toLowerCase());
+            if (member) {
+                if (member.status === 'BLOCKED') {
+                    return { ok: false, error: 'आपकी सदस्य आईडी ब्लॉक है। एडमिन से संपर्क करें।' };
+                }
+                if (pass === member.password) {
+                    return { ok: true, session: { role: 'member', userId: member.id, name: member.name } };
+                }
+                return { ok: false, error: 'सदस्य पासवर्ड गलत है।' };
+            }
+
+            return { ok: false, error: 'यह यूजर आईडी नहीं मिली। कृपया सही ID दर्ज करें।' };
+        }
+
+        function handleLoginSubmit(event) {
+            event.preventDefault();
+            setLoginError('');
+            const uid = document.getElementById('login-userid').value;
+            const pwd = document.getElementById('login-password').value;
+            const auth = verifyCredentials(uid, pwd);
+            if (!auth.ok) {
+                setLoginError(auth.error);
+                return;
+            }
+            session = auth.session;
+            persistSession(session);
+            document.getElementById('login-form').reset();
+            renderPortalForSession();
+            showToast('लॉगिन सफल', `${session.name} का पोर्टल खुल गया है।`);
+        }
+
+        function quickDemoLogin(uid, pwd) {
+            setLoginError('');
+            document.getElementById('login-userid').value = uid;
+            document.getElementById('login-password').value = pwd;
+            const auth = verifyCredentials(uid, pwd);
+            if (!auth.ok) {
+                setLoginError(auth.error);
+                return;
+            }
+            session = auth.session;
+            persistSession(session);
+            renderPortalForSession();
+            showToast('डेमो लॉगिन सफल', `${session.name} के रूप में लॉगिन हुआ।`);
+        }
+
+        function handleLogout() {
+            session = null;
+            persistSession(null);
+            showLoginView();
+            showToast('लॉगआउट', 'आप सफलतापूर्वक लॉगआउट हो गए हैं।');
+        }
+
+        function showLoginView() {
+            document.getElementById('login-screen').classList.remove('hidden-view');
+            document.getElementById('app-shell').classList.add('hidden-view');
+        }
+
+        function renderPortalForSession() {
+            if (!session) {
+                showLoginView();
+                return;
+            }
+
+            document.getElementById('login-screen').classList.add('hidden-view');
+            document.getElementById('app-shell').classList.remove('hidden-view');
+
+            document.getElementById('member-dashboard').classList.add('hidden-view');
+            document.getElementById('cashier-dashboard').classList.add('hidden-view');
+            document.getElementById('admin-dashboard').classList.add('hidden-view');
+            document.getElementById('header-today-badge').textContent = `आज: ${TODAY_HINDI}`;
+
+            if (session.role === 'member') {
+                const m = db.members.find(x => x.id === session.userId);
+                if (!m || m.status === 'BLOCKED') {
+                    handleLogout();
+                    return;
+                }
+                session.name = m.name;
+                setHeaderBadge('सदस्य (Member)', `${m.name} • ID: ${m.id}`, 'bg-sky-100 text-sky-800');
+                document.getElementById('member-dashboard').classList.remove('hidden-view');
+                renderMemberDashboard();
+            } else if (session.role === 'cashier') {
+                const c = db.cashiers.find(x => x.id === session.userId);
+                if (!c || !c.active) {
+                    handleLogout();
+                    return;
+                }
+                session.name = c.name;
+                setHeaderBadge('कैशियर (Cashier)', `${c.name} • ID: ${c.id} • क्षेत्र: ${c.area}`, 'bg-emerald-100 text-emerald-800');
+                document.getElementById('cashier-dashboard').classList.remove('hidden-view');
+                renderCashierDashboard();
+            } else if (session.role === 'admin') {
+                setHeaderBadge('एडमिन (Admin)', `${db.admin.name} • ID: ${db.admin.id}`, 'bg-indigo-100 text-indigo-800');
+                document.getElementById('admin-dashboard').classList.remove('hidden-view');
+                renderAdminDashboard();
+            } else {
+                showLoginView();
+            }
+        }
+
+        function setHeaderBadge(roleText, subText, colorClass) {
+            const badge = document.getElementById('header-role-badge');
+            badge.textContent = roleText;
+            badge.className = `text-[11px] font-bold px-2.5 py-0.5 rounded-full ${colorClass}`;
+            document.getElementById('header-user-sub').textContent = subText;
+        }
+
+        // =========================================================
+        // DOMAIN HELPERS
+        // =========================================================
+        function getCashierById(cid) {
+            return db.cashiers.find(c => c.id === cid) || null;
+        }
+
+        function getMemberTransactions(memberId) {
+            return db.transactions.filter(t => t.memberId === memberId);
+        }
+
+        function getMemberTodayTransactions(memberId) {
+            return db.transactions.filter(t => t.memberId === memberId && t.date === TODAY_ISO);
+        }
+
+        function getMemberTodayPaymentInfo(memberId) {
+            const todayList = getMemberTodayTransactions(memberId);
+            if (!todayList.length) {
+                return { paid: false, mode: null, tx: null };
+            }
+            const tx = todayList[0];
+            return { paid: true, mode: tx.mode, tx };
+        }
+
+        function getMemberTotalSaved(memberId) {
+            const m = db.members.find(x => x.id === memberId);
+            if (!m) return 0;
+            const txSum = getMemberTransactions(memberId).reduce((acc, t) => acc + Number(t.amount || 0), 0);
+            return Number(m.openingBalance || 0) + txSum;
+        }
+
+        function getMemberPaidDaysCount(memberId) {
+            const uniqueDates = new Set(getMemberTransactions(memberId).map(t => t.date));
+            return uniqueDates.size;
+        }
+
+        // =========================================================
+        // MEMBER PORTAL & SAME-DAY ONLINE QR PAYMENT (NO UTR)
+        // =========================================================
+        function renderMemberDashboard() {
+            if (!session || session.role !== 'member') return;
+            const m = db.members.find(x => x.id === session.userId);
+            if (!m) return;
+
+            const cashier = getCashierById(m.cashierId);
+            const totalSaved = getMemberTotalSaved(m.id);
+            const paidDays = getMemberPaidDaysCount(m.id);
+            const todayInfo = getMemberTodayPaymentInfo(m.id);
+
+            document.getElementById('member-card-name').textContent = m.name;
+            document.getElementById('member-card-id').textContent = `सदस्य ID: ${m.id}`;
+            document.getElementById('member-card-status').textContent = m.status === 'ACTIVE' ? 'सक्रिय खाता' : 'ब्लॉक';
+            document.getElementById('member-card-status').className = m.status === 'ACTIVE'
+                ? 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800'
+                : 'text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-800';
+
+            document.getElementById('member-card-details').textContent =
+                `मोबाइल: ${m.mobile} • आवंटित कैशियर: ${cashier ? `${cashier.name} (${cashier.id})` : m.cashierId} • दैनिक योगदान: ${formatINR(m.dailyAmount)}`;
+
+            document.getElementById('member-kpi-total-saved').textContent = formatINR(totalSaved);
+            document.getElementById('member-kpi-paid-days').textContent = `${paidDays} दिन`;
+            document.getElementById('member-kpi-daily-plan').textContent = formatINR(m.dailyAmount);
+
+            const statusEl = document.getElementById('member-kpi-today-status');
+            const subEl = document.getElementById('member-kpi-today-sub');
+            const cardEl = document.getElementById('member-kpi-today-card');
+            const qrBanner = document.getElementById('member-same-day-qr-banner');
+            const receiptCta = document.getElementById('member-today-receipt-cta');
+
+            if (todayInfo.paid) {
+                statusEl.textContent = 'जमा हो गया';
+                statusEl.className = 'text-xl font-extrabold mt-1 text-emerald-700';
+                subEl.textContent = todayInfo.mode === 'ONLINE_QR'
+                    ? `ऑनलाइन QR (${formatINR(todayInfo.tx.amount)})`
+                    : `कैश वसूली (${formatINR(todayInfo.tx.amount)})`;
+                cardEl.className = 'bg-white rounded-2xl p-4 border border-emerald-200 bg-emerald-50/40 shadow-sm';
+                qrBanner.classList.add('hidden');
+                receiptCta.classList.remove('hidden');
+            } else {
+                statusEl.textContent = 'आज बाकी है';
+                statusEl.className = 'text-xl font-extrabold mt-1 text-amber-700';
+                subEl.textContent = `देय किस्त: ${formatINR(m.dailyAmount)}`;
+                cardEl.className = 'bg-white rounded-2xl p-4 border border-amber-200 bg-amber-50/40 shadow-sm';
+                receiptCta.classList.add('hidden');
+
+                if (m.status === 'ACTIVE') {
+                    qrBanner.classList.remove('hidden');
+                    document.getElementById('qr-banner-date').textContent = TODAY_HINDI;
+                    document.getElementById('qr-banner-merchant').textContent = db.upiSettings.merchantName || 'VK Small Finance';
+                    document.getElementById('qr-banner-upi').textContent = db.upiSettings.upiId || 'vksmallfinance@upi';
+                    document.getElementById('qr-banner-amount').textContent = formatINR(m.dailyAmount);
+                } else {
+                    qrBanner.classList.add('hidden');
+                }
+            }
+
+            // Passbook rows
+            const txList = getMemberTransactions(m.id);
+            const tbody = document.getElementById('member-passbook-tbody');
+            if (!txList.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-500">अभी तक कोई भुगतान एंट्री नहीं है।</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = txList.map(tx => {
+                const isOnline = tx.mode === 'ONLINE_QR';
+                const modeBadge = isOnline
+                    ? `<span class="text-xs font-bold bg-sky-100 text-sky-800 px-2.5 py-0.5 rounded-full">ऑनलाइन QR पेमेंट</span>`
+                    : `<span class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">कैश वसूली</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50/80">
+                        <td class="py-3.5 px-4 font-mono text-xs font-bold text-slate-900">${escapeHtml(tx.id)}</td>
+                        <td class="py-3.5 px-4 text-xs text-slate-700">${escapeHtml(tx.dateHindi || tx.date)} • ${escapeHtml(tx.timeHindi || '')}</td>
+                        <td class="py-3.5 px-4">${modeBadge}</td>
+                        <td class="py-3.5 px-4 font-extrabold text-emerald-700 tabular-nums">${formatINR(tx.amount)}</td>
+                        <td class="py-3.5 px-4 text-right">
+                            <button
+                                type="button"
+                                onclick="openReceiptModalById('${escapeHtml(tx.id)}')"
+                                class="rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold px-3 py-1.5 cursor-pointer"
+                            >
+                                रसीद देखें
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openTodayReceiptForCurrentMember() {
+            if (!session || session.role !== 'member') return;
+            const info = getMemberTodayPaymentInfo(session.userId);
+            if (info.paid && info.tx) {
+                openReceiptModalById(info.tx.id);
+            }
+        }
+
+        // Self-contained SVG QR Matrix generator (no external CDN needed)
+        function generateQrSvgMarkup(payloadText, sizePx = 176) {
+            const cells = 21;
+            const viewBoxSize = cells * 10;
+            let hash = 2166136261 >>> 0;
+            for (let i = 0; i < payloadText.length; i++) {
+                hash ^= payloadText.charCodeAt(i);
+                hash = Math.imul(hash, 16777619) >>> 0;
+            }
+
+            const matrix = Array.from({ length: cells }, () => Array(cells).fill(false));
+
+            function stampFinder(rStart, cStart) {
+                for (let r = -1; r <= 7; r++) {
+                    for (let c = -1; c <= 7; c++) {
+                        const rr = rStart + r;
+                        const cc = cStart + c;
+                        if (rr < 0 || rr >= cells || cc < 0 || cc >= cells) continue;
+                        const ring = r === 0 || r === 6 || c === 0 || c === 6;
+                        const dot = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+                        matrix[rr][cc] = ring || dot;
+                    }
+                }
+            }
+
+            stampFinder(0, 0);
+            stampFinder(0, cells - 7);
+            stampFinder(cells - 7, 0);
+
+            for (let r = 0; r < cells; r++) {
+                for (let c = 0; c < cells; c++) {
+                    const reservedTopLeft = r < 8 && c < 8;
+                    const reservedTopRight = r < 8 && c >= cells - 8;
+                    const reservedBottomLeft = r >= cells - 8 && c < 8;
+                    if (reservedTopLeft || reservedTopRight || reservedBottomLeft) continue;
+
+                    const mix = (hash ^ Math.imul(r + 3, 2246822519) ^ Math.imul(c + 7, 3266489917)) >>> 0;
+                    matrix[r][c] = (mix % 2) === 0;
+                }
+            }
+
+            let rects = '';
+            for (let r = 0; r < cells; r++) {
+                for (let c = 0; c < cells; c++) {
+                    if (matrix[r][c]) {
+                        rects += `<rect x="${c * 10}" y="${r * 10}" width="10" height="10" fill="#0f172a"/>`;
+                    }
+                }
+            }
+
+            return `<svg xmlns="http://www.w3.org/2000/svg" width="${sizePx}" height="${sizePx}" viewBox="0 0 ${viewBoxSize} ${viewBoxSize}" class="rounded-xl border-2 border-slate-200 bg-white p-2 shadow-sm" role="img" aria-label="UPI QR Code"><rect width="${viewBoxSize}" height="${viewBoxSize}" fill="#ffffff"/>${rects}</svg>`;
+        }
+
+        function openSameDayQrModal() {
+            if (!session || session.role !== 'member') return;
+            const m = db.members.find(x => x.id === session.userId);
+            if (!m) return;
+
+            if (getMemberTodayPaymentInfo(m.id).paid) {
+                showToast('पहले से जमा', 'आपका आज का भुगतान पहले ही दर्ज हो चुका है।');
+                renderMemberDashboard();
+                return;
+            }
+
+            const merchant = db.upiSettings.merchantName || 'VK Small Finance';
+            const upiId = db.upiSettings.upiId || 'vksmallfinance@upi';
+
+            document.getElementById('qr-modal-merchant').textContent = merchant;
+            document.getElementById('qr-modal-date').textContent = `तारीख: ${TODAY_HINDI} (${TODAY_ISO})`;
+            document.getElementById('qr-modal-upi').textContent = upiId;
+            document.getElementById('qr-payment-amount-input').value = Number(m.dailyAmount || 100);
+
+            refreshQrPayloadPreview();
+            openModal('modal-same-day-qr');
+        }
+
+        function refreshQrPayloadPreview() {
+            if (!session || session.role !== 'member') return;
+            const m = db.members.find(x => x.id === session.userId);
+            if (!m) return;
+            const amt = Math.max(1, Math.round(Number(document.getElementById('qr-payment-amount-input').value || m.dailyAmount || 100)));
+            const merchant = db.upiSettings.merchantName || 'VK Small Finance';
+            const upiId = db.upiSettings.upiId || 'vksmallfinance@upi';
+            const upiLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(merchant)}&am=${amt}&cu=INR&tn=${encodeURIComponent(m.id + '-' + TODAY_ISO)}`;
+            document.getElementById('qr-svg-container').innerHTML = generateQrSvgMarkup(upiLink, 176);
+        }
+
+        // NO UTR required — immediately records ONLINE_QR for TODAY and opens Instant Receipt
+        function confirmSameDayOnlineQrPayment() {
+            if (!session || session.role !== 'member') return;
+            const m = db.members.find(x => x.id === session.userId);
+            if (!m) return;
+
+            if (getMemberTodayPaymentInfo(m.id).paid) {
+                closeModal('modal-same-day-qr');
+                renderMemberDashboard();
+                showToast('भुगतान पूर्ण', 'आज का भुगतान पहले से दर्ज है।');
+                return;
+            }
+
+            const rawAmt = Number(document.getElementById('qr-payment-amount-input').value);
+            const paidAmount = Number.isFinite(rawAmt) && rawAmt > 0 ? Math.round(rawAmt) : Number(m.dailyAmount || 100);
+
+            const txId = 'RCP-' + TODAY_ISO.replace(/-/g, '') + '-' + Math.floor(100 + Math.random() * 900);
+            const newTx = {
+                id: txId,
+                memberId: m.id,
+                cashierId: m.cashierId,
+                amount: paidAmount,
+                mode: 'ONLINE_QR',
+                date: TODAY_ISO,
+                dateHindi: TODAY_HINDI,
+                timeHindi: computeCurrentTimeHindi()
+            };
+
+            db.transactions.unshift(newTx);
+            persistDatabase();
+
+            closeModal('modal-same-day-qr');
+            renderMemberDashboard();
+            openReceiptModalById(txId);
+            showToast('ऑनलाइन भुगतान दर्ज', `आज का ${formatINR(paidAmount)} भुगतान जमा हो गया। रसीद तैयार है।`);
+        }
+
+        // =========================================================
+        // INSTANT DIGITAL RECEIPT MODAL
+        // =========================================================
+        function openReceiptModalById(txId) {
+            const tx = db.transactions.find(t => t.id === txId);
+            if (!tx) return;
+            lastReceiptId = tx.id;
+
+            const m = db.members.find(x => x.id === tx.memberId);
+            const updatedBalance = getMemberTotalSaved(tx.memberId);
+            const isOnlineQr = tx.mode === 'ONLINE_QR';
+            const company = db.upiSettings.merchantName || 'VK Small Finance';
+
+            document.getElementById('rcp-title').textContent = isOnlineQr
+                ? `${company} — ऑनलाइन भुगतान रसीद`
+                : `${company} — वसूली भुगतान रसीद`;
+            document.getElementById('rcp-no').textContent = `रसीद नंबर: ${tx.id}`;
+            document.getElementById('rcp-amount').textContent = formatINR(tx.amount);
+            document.getElementById('rcp-member').textContent = `${m ? m.name : tx.memberId} (${tx.memberId})`;
+            document.getElementById('rcp-mode').textContent = isOnlineQr ? 'ऑनलाइन QR पेमेंट' : 'कैश वसूली';
+            document.getElementById('rcp-datetime').textContent = `${tx.dateHindi || tx.date} • ${tx.timeHindi || ''}`;
+            document.getElementById('rcp-updated-balance').textContent = formatINR(updatedBalance);
+
+            openModal('modal-receipt');
+        }
+
+        function shareReceiptViaWhatsApp() {
+            if (!lastReceiptId) return;
+            const tx = db.transactions.find(t => t.id === lastReceiptId);
+            if (!tx) return;
+
+            const m = db.members.find(x => x.id === tx.memberId);
+            const updatedBalance = getMemberTotalSaved(tx.memberId);
+            const company = db.upiSettings.merchantName || 'VK Small Finance';
+            const modeHindi = tx.mode === 'ONLINE_QR' ? 'ऑनलाइन QR पेमेंट' : 'कैश वसूली';
+
+            const text = [
+                `*${company} — भुगतान रसीद*`,
+                `रसीद नंबर: ${tx.id}`,
+                `सदस्य: ${m ? m.name : tx.memberId} (${tx.memberId})`,
+                `राशि: *${formatINR(tx.amount)}*`,
+                `माध्यम: ${modeHindi}`,
+                `तारीख व समय: ${tx.dateHindi || tx.date} • ${tx.timeHindi || ''}`,
+                `अपडेटेड कुल जमा: *${formatINR(updatedBalance)}*`,
+                `स्थिति: भुगतान पूर्ण`
+            ].join('\n');
+
+            // Copy to clipboard safely via execCommand fallback
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.left = '-9999px';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            } catch (_e) {
+                // Ignore clipboard restrictions
+            }
+
+            try {
+                const waLink = `https://wa.me/?text=${encodeURIComponent(text)}`;
+                window.open(waLink, '_blank', 'noopener,noreferrer');
+            } catch (_e) {
+                // Ignore popup block in sandboxed frames
+            }
+
+            showToast('WhatsApp रसीद तैयार', 'रसीद संदेश कॉपी और WhatsApp लिंक खोला गया है।');
+        }
+
+        // =========================================================
+        // CASHIER PORTAL
+        // =========================================================
+        function renderCashierDashboard() {
+            if (!session || session.role !== 'cashier') return;
+            const c = getCashierById(session.userId);
+            if (!c) return;
+
+            document.getElementById('cashier-subtitle').textContent =
+                `कैशियर: ${c.name} (${c.id}) • वसूली क्षेत्र: ${c.area}`;
+
+            const assignedMembers = db.members.filter(m => m.cashierId === c.id);
+            const todayTxForCashier = db.transactions.filter(t => t.cashierId === c.id && t.date === TODAY_ISO);
+
+            const cashCollectedToday = todayTxForCashier
+                .filter(t => t.mode === 'CASH')
+                .reduce((s, t) => s + Number(t.amount || 0), 0);
+
+            const onlineTodayTx = todayTxForCashier.filter(t => t.mode === 'ONLINE_QR');
+            const onlineTodayAmount = onlineTodayTx.reduce((s, t) => s + Number(t.amount || 0), 0);
+
+            let cashPaidMembersCount = 0;
+            let onlinePaidMembersCount = 0;
+            let pendingMembersCount = 0;
+
+            assignedMembers.forEach(m => {
+                const info = getMemberTodayPaymentInfo(m.id);
+                if (!info.paid) {
+                    pendingMembersCount++;
+                } else if (info.mode === 'ONLINE_QR') {
+                    onlinePaidMembersCount++;
+                } else {
+                    cashPaidMembersCount++;
+                }
+            });
+
+            document.getElementById('cashier-kpi-cash-in-hand').textContent = formatINR(c.cashInHand || 0);
+            document.getElementById('cashier-kpi-collected-today').textContent = `आज नकद वसूली: ${formatINR(cashCollectedToday)}`;
+            document.getElementById('cashier-kpi-online-today').textContent = `${onlinePaidMembersCount} सदस्य`;
+            document.getElementById('cashier-kpi-online-amount').textContent = `राशि: ${formatINR(onlineTodayAmount)}`;
+            document.getElementById('cashier-kpi-cash-members').textContent = `${cashPaidMembersCount} सदस्य`;
+            document.getElementById('cashier-kpi-assigned-total').textContent = `${assignedMembers.length} सदस्य`;
+            document.getElementById('cashier-kpi-pending-total').textContent = `${pendingMembersCount} आज बाकी`;
+
+            const query = String(document.getElementById('cashier-search-input')?.value || '').trim().toLowerCase();
+            const list = assignedMembers.filter(m =>
+                !query ||
+                m.name.toLowerCase().includes(query) ||
+                m.id.toLowerCase().includes(query) ||
+                String(m.mobile || '').includes(query)
+            );
+
+            const tbody = document.getElementById('cashier-members-tbody');
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-500">कोई सदस्य नहीं मिला।</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.map(m => {
+                const info = getMemberTodayPaymentInfo(m.id);
+                const totalSaved = getMemberTotalSaved(m.id);
+                const isBlocked = m.status === 'BLOCKED';
+
+                let statusBadge = '';
+                let actionButtons = '';
+
+                if (isBlocked) {
+                    statusBadge = `<span class="text-xs font-bold bg-rose-100 text-rose-800 px-2.5 py-0.5 rounded-full">ब्लॉक</span>`;
+                    actionButtons = `<span class="text-xs text-slate-400">निष्क्रिय</span>`;
+                } else if (!info.paid) {
+                    statusBadge = `<span class="text-xs font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">आज बाकी</span>`;
+                    actionButtons = `
+                        <button
+                            type="button"
+                            onclick="openCollectCashModal('${escapeHtml(m.id)}')"
+                            class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 shadow-sm cursor-pointer"
+                        >
+                            कैश जमा करें
+                        </button>
+                    `;
+                } else if (info.mode === 'ONLINE_QR') {
+                    statusBadge = `<span class="text-xs font-bold bg-sky-100 text-sky-800 px-2.5 py-0.5 rounded-full">आज जमा हो चुका (ऑनलाइन)</span>`;
+                    actionButtons = `
+                        <button
+                            type="button"
+                            onclick="openReceiptModalById('${escapeHtml(info.tx.id)}')"
+                            class="rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold px-3 py-1.5 cursor-pointer"
+                        >
+                            रसीद
+                        </button>
+                    `;
+                } else {
+                    statusBadge = `<span class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">कैश जमा</span>`;
+                    actionButtons = `
+                        <button
+                            type="button"
+                            onclick="openReceiptModalById('${escapeHtml(info.tx.id)}')"
+                            class="rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1.5 cursor-pointer"
+                        >
+                            रसीद
+                        </button>
+                    `;
+                }
+
+                return `
+                    <tr class="hover:bg-slate-50/80">
+                        <td class="py-3.5 px-4">
+                            <div class="font-bold text-slate-900">${escapeHtml(m.name)}</div>
+                            <div class="text-xs text-slate-500 font-mono">ID: ${escapeHtml(m.id)} • मो: ${escapeHtml(m.mobile)}</div>
+                        </td>
+                        <td class="py-3.5 px-4 font-semibold tabular-nums">${formatINR(m.dailyAmount)}</td>
+                        <td class="py-3.5 px-4 font-extrabold text-slate-900 tabular-nums">${formatINR(totalSaved)}</td>
+                        <td class="py-3.5 px-4">${statusBadge}</td>
+                        <td class="py-3.5 px-4 text-right whitespace-nowrap">${actionButtons}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openCollectCashModal(memberId) {
+            const m = db.members.find(x => x.id === memberId);
+            if (!m) return;
+            if (getMemberTodayPaymentInfo(m.id).paid) {
+                showToast('पहले से जमा', `${m.name} का आज का भुगतान पहले से हो चुका है।`);
+                renderCashierDashboard();
+                return;
+            }
+            document.getElementById('collect-cash-member-id').value = m.id;
+            document.getElementById('collect-cash-member-title').textContent = `${m.name} (${m.id})`;
+            document.getElementById('collect-cash-member-sub').textContent = `दैनिक किस्त: ${formatINR(m.dailyAmount)} • कुल जमा: ${formatINR(getMemberTotalSaved(m.id))}`;
+            document.getElementById('collect-cash-amount-input').value = Number(m.dailyAmount || 100);
+            openModal('modal-collect-cash');
+        }
+
+        function handleCollectCashSubmit(event) {
+            event.preventDefault();
+            if (!session || session.role !== 'cashier') return;
+            const c = getCashierById(session.userId);
+            const memberId = document.getElementById('collect-cash-member-id').value;
+            const m = db.members.find(x => x.id === memberId);
+            const amt = Math.round(Number(document.getElementById('collect-cash-amount-input').value || 0));
+
+            if (!c || !m || amt <= 0) return;
+            if (getMemberTodayPaymentInfo(m.id).paid) {
+                closeModal('modal-collect-cash');
+                renderCashierDashboard();
+                return;
+            }
+
+            const txId = 'CSH-' + TODAY_ISO.replace(/-/g, '') + '-' + Math.floor(100 + Math.random() * 900);
+            db.transactions.unshift({
+                id: txId,
+                memberId: m.id,
+                cashierId: c.id,
+                amount: amt,
+                mode: 'CASH',
+                date: TODAY_ISO,
+                dateHindi: TODAY_HINDI,
+                timeHindi: computeCurrentTimeHindi()
+            });
+
+            c.cashInHand = Number(c.cashInHand || 0) + amt;
+            persistDatabase();
+
+            closeModal('modal-collect-cash');
+            renderCashierDashboard();
+            showToast('कैश वसूली दर्ज', `${m.name} से ${formatINR(amt)} कैश प्राप्त हुआ।`);
+        }
+
+        // =========================================================
+        // CREATE MEMBER (CASHIER & ADMIN)
+        // =========================================================
+        function isUserIdAlreadyUsed(uid) {
+            const lower = String(uid || '').trim().toLowerCase();
+            if (!lower) return true;
+            if (db.admin.id.toLowerCase() === lower) return true;
+            if (db.cashiers.some(c => c.id.toLowerCase() === lower)) return true;
+            if (db.members.some(m => m.id.toLowerCase() === lower)) return true;
+            return false;
+        }
+
+        function openCashierAddMemberModal() {
+            if (!session || session.role !== 'cashier') return;
+            const c = getCashierById(session.userId);
+            if (!c) return;
+
+            document.getElementById('add-member-form').reset();
+            document.getElementById('m-input-password').value = '1234';
+            document.getElementById('m-input-daily').value = '200';
+            document.getElementById('m-input-opening').value = '0';
+            document.getElementById('add-member-error').classList.add('hidden');
+            document.getElementById('add-member-title').textContent = `नया सदस्य जोड़ें (${c.name})`;
+            document.getElementById('add-member-origin').value = 'cashier';
+            document.getElementById('m-cashier-select-wrapper').classList.add('hidden');
+            openModal('modal-add-member');
+        }
+
+        function openAdminCreateUserModal(kind) {
+            if (kind === 'cashier') {
+                document.getElementById('add-cashier-form').reset();
+                document.getElementById('c-input-password').value = 'cash123';
+                document.getElementById('add-cashier-error').classList.add('hidden');
+                openModal('modal-add-cashier');
+                return;
+            }
+
+            document.getElementById('add-member-form').reset();
+            document.getElementById('m-input-password').value = '1234';
+            document.getElementById('m-input-daily').value = '200';
+            document.getElementById('m-input-opening').value = '0';
+            document.getElementById('add-member-error').classList.add('hidden');
+            document.getElementById('add-member-title').textContent = 'नया सदस्य जोड़ें (एडमिन)';
+            document.getElementById('add-member-origin').value = 'admin';
+            document.getElementById('m-cashier-select-wrapper').classList.remove('hidden');
+
+            const select = document.getElementById('m-input-cashier');
+            select.innerHTML = db.cashiers
+                .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.id)})</option>`)
+                .join('');
+
+            openModal('modal-add-member');
+        }
+
+        function handleCreateMemberSubmit(event) {
+            event.preventDefault();
+            const errBox = document.getElementById('add-member-error');
+            errBox.classList.add('hidden');
+
+            const name = document.getElementById('m-input-name').value.trim();
+            const mobile = document.getElementById('m-input-mobile').value.trim();
+            const uid = document.getElementById('m-input-id').value.trim();
+            const password = document.getElementById('m-input-password').value.trim();
+            const dailyAmount = Math.max(10, Math.round(Number(document.getElementById('m-input-daily').value || 100)));
+            const openingBalance = Math.max(0, Math.round(Number(document.getElementById('m-input-opening').value || 0)));
+            const origin = document.getElementById('add-member-origin').value;
+
+            let cashierId = '';
+            let addedBy = 'admin';
+
+            if (origin === 'cashier' && session && session.role === 'cashier') {
+                cashierId = session.userId;
+                addedBy = session.userId;
+            } else {
+                cashierId = document.getElementById('m-input-cashier').value;
+                addedBy = 'admin';
+            }
+
+            if (!name || !mobile || !uid || !password || !cashierId) {
+                errBox.textContent = 'कृपया सभी आवश्यक जानकारी भरें।';
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            if (isUserIdAlreadyUsed(uid)) {
+                errBox.textContent = 'यह लॉगिन आईडी पहले से मौजूद है। कोई नई आईडी दर्ज करें।';
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            db.members.push({
+                id: uid,
+                password,
+                name,
+                mobile,
+                dailyAmount,
+                openingBalance,
+                cashierId,
+                status: 'ACTIVE',
+                addedBy
+            });
+
+            persistDatabase();
+            closeModal('modal-add-member');
+
+            if (session && session.role === 'cashier') {
+                renderCashierDashboard();
+            } else if (session && session.role === 'admin') {
+                renderAdminDashboard();
+            }
+
+            showToast('नया सदस्य जुड़ा', `${name} (ID: ${uid}) सफलतापूर्वक सक्रिय किया गया।`);
+        }
+
+        function handleCreateCashierSubmit(event) {
+            event.preventDefault();
+            const errBox = document.getElementById('add-cashier-error');
+            errBox.classList.add('hidden');
+
+            const name = document.getElementById('c-input-name').value.trim();
+            const area = document.getElementById('c-input-area').value.trim();
+            const uid = document.getElementById('c-input-id').value.trim();
+            const password = document.getElementById('c-input-password').value.trim();
+
+            if (!name || !area || !uid || !password) return;
+            if (isUserIdAlreadyUsed(uid)) {
+                errBox.textContent = 'यह कैशियर ID पहले से मौजूद है।';
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            db.cashiers.push({
+                id: uid,
+                password,
+                name,
+                area,
+                active: true,
+                cashInHand: 0
+            });
+
+            persistDatabase();
+            closeModal('modal-add-cashier');
+            renderAdminDashboard();
+            showToast('नया कैशियर बना', `${name} (ID: ${uid}) सफलतापूर्वक जोड़ा गया।`);
+        }
+
+        // =========================================================
+        // ADMIN PORTAL
+        // =========================================================
+        function switchAdminTab(tabName) {
+            activeAdminTab = tabName;
+            const panels = {
+                members: document.getElementById('admin-panel-members'),
+                cashiers: document.getElementById('admin-panel-cashiers'),
+                transactions: document.getElementById('admin-panel-transactions')
+            };
+            const tabs = {
+                members: document.getElementById('admin-tab-members'),
+                cashiers: document.getElementById('admin-tab-cashiers'),
+                transactions: document.getElementById('admin-tab-transactions')
+            };
+
+            Object.keys(panels).forEach(k => {
+                if (k === tabName) {
+                    panels[k].classList.remove('hidden');
+                    tabs[k].className = 'rounded-xl px-4 py-2 text-xs sm:text-sm font-extrabold bg-emerald-600 text-white transition cursor-pointer';
+                } else {
+                    panels[k].classList.add('hidden');
+                    tabs[k].className = 'rounded-xl px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-700 hover:bg-slate-100 transition cursor-pointer';
+                }
+            });
+        }
+
+        function renderAdminDashboard() {
+            const todayTx = db.transactions.filter(t => t.date === TODAY_ISO);
+            const todayTotal = todayTx.reduce((s, t) => s + Number(t.amount || 0), 0);
+            const todayOnline = todayTx
+                .filter(t => t.mode === 'ONLINE_QR')
+                .reduce((s, t) => s + Number(t.amount || 0), 0);
+            const cashWithCashiers = db.cashiers.reduce((s, c) => s + Number(c.cashInHand || 0), 0);
+            const totalMemberDeposits = db.members.reduce((s, m) => s + getMemberTotalSaved(m.id), 0);
+            const activeMembersCount = db.members.filter(m => m.status === 'ACTIVE').length;
+
+            document.getElementById('admin-kpi-today-collection').textContent = formatINR(todayTotal);
+            document.getElementById('admin-kpi-today-tx-count').textContent = `${todayTx.length} लेनदेन आज`;
+            document.getElementById('admin-kpi-cashier-cash').textContent = formatINR(cashWithCashiers);
+            document.getElementById('admin-kpi-settled-vault').textContent = `तिजोरी में सेटल: ${formatINR(db.admin.vaultSettledTotal || 0)}`;
+            document.getElementById('admin-kpi-direct-online').textContent = formatINR(todayOnline);
+            document.getElementById('admin-kpi-active-upi').textContent = `UPI: ${db.upiSettings.upiId || 'vksmallfinance@upi'}`;
+            document.getElementById('admin-kpi-total-member-deposits').textContent = formatINR(totalMemberDeposits);
+            document.getElementById('admin-kpi-member-counts').textContent = `${activeMembersCount} सक्रिय / ${db.members.length} कुल सदस्य`;
+
+            populateAdminFilterDropdowns();
+            renderAdminSettlementTable();
+            renderAdminMembersSection();
+            renderAdminCashiersSection();
+            renderAdminTransactionsSection();
+            switchAdminTab(activeAdminTab);
+        }
+
+        function populateAdminFilterDropdowns() {
+            const memberCashierSel = document.getElementById('admin-member-filter-cashier');
+            const txCashierSel = document.getElementById('admin-tx-filter-cashier');
+
+            const prevMemberCashier = memberCashierSel.value || 'ALL';
+            const prevTxCashier = txCashierSel.value || 'ALL';
+
+            const optionsHtml = `<option value="ALL">सभी कैशियर</option>` + db.cashiers
+                .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.id)})</option>`)
+                .join('');
+
+            memberCashierSel.innerHTML = optionsHtml;
+            txCashierSel.innerHTML = optionsHtml;
+
+            memberCashierSel.value = prevMemberCashier;
+            txCashierSel.value = prevTxCashier;
+        }
+
+        function renderAdminSettlementTable() {
+            const tbody = document.getElementById('admin-cashier-settlement-tbody');
+            if (!db.cashiers.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-500">कोई कैशियर उपलब्ध नहीं है।</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = db.cashiers.map(c => {
+                const todayCashCollected = db.transactions
+                    .filter(t => t.cashierId === c.id && t.date === TODAY_ISO && t.mode === 'CASH')
+                    .reduce((s, t) => s + Number(t.amount || 0), 0);
+
+                const assignedIds = new Set(db.members.filter(m => m.cashierId === c.id).map(m => m.id));
+                const todayDirectOnline = db.transactions
+                    .filter(t => t.date === TODAY_ISO && t.mode === 'ONLINE_QR' && assignedIds.has(t.memberId))
+                    .reduce((s, t) => s + Number(t.amount || 0), 0);
+
+                const inHand = Number(c.cashInHand || 0);
+
+                return `
+                    <tr class="hover:bg-slate-50/80">
+                        <td class="py-3.5 px-4">
+                            <div class="font-bold text-slate-900">${escapeHtml(c.name)}</div>
+                            <div class="text-xs text-slate-500 font-mono">ID: ${escapeHtml(c.id)} • ${escapeHtml(c.area)}</div>
+                        </td>
+                        <td class="py-3.5 px-4 font-semibold text-slate-800 tabular-nums">${formatINR(todayCashCollected)}</td>
+                        <td class="py-3.5 px-4 font-extrabold tabular-nums ${inHand > 0 ? 'text-amber-700' : 'text-slate-400'}">${formatINR(inHand)}</td>
+                        <td class="py-3.5 px-4 font-bold text-sky-700 tabular-nums">${formatINR(todayDirectOnline)}</td>
+                        <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                            ${inHand > 0 ? `
+                                <button
+                                    type="button"
+                                    onclick="settleCashierHand('${escapeHtml(c.id)}')"
+                                    class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 shadow-sm cursor-pointer"
+                                >
+                                    कैश रिसीव करें (Settle)
+                                </button>
+                            ` : `
+                                <span class="text-xs font-semibold text-slate-400 px-2">₹0 बाकी</span>
+                            `}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function settleCashierHand(cashierId) {
+            const c = getCashierById(cashierId);
+            if (!c) return;
+            const amount = Number(c.cashInHand || 0);
+            if (amount <= 0) {
+                showToast('कोई कैश बाकी नहीं', `${c.name} के पास कोई कैश बाकी नहीं है।`);
+                return;
+            }
+
+            c.cashInHand = 0;
+            db.admin.vaultSettledTotal = Number(db.admin.vaultSettledTotal || 0) + amount;
+
+            db.settlements.unshift({
+                id: 'STL-' + Math.floor(1000 + Math.random() * 9000),
+                cashierId: c.id,
+                cashierName: c.name,
+                amount,
+                dateHindi: TODAY_HINDI,
+                timeHindi: computeCurrentTimeHindi()
+            });
+
+            persistDatabase();
+            renderAdminDashboard();
+            showToast('कैश सेटल हुआ', `${c.name} से ${formatINR(amount)} प्राप्त कर लिया गया।`);
+        }
+
+        function renderAdminMembersSection() {
+            const q = String(document.getElementById('admin-member-filter-text')?.value || '').trim().toLowerCase();
+            const cashierFilter = document.getElementById('admin-member-filter-cashier')?.value || 'ALL';
+
+            const list = db.members.filter(m => {
+                const matchQuery = !q ||
+                    m.name.toLowerCase().includes(q) ||
+                    m.id.toLowerCase().includes(q) ||
+                    String(m.mobile || '').includes(q);
+                const matchCashier = cashierFilter === 'ALL' || m.cashierId === cashierFilter;
+                return matchQuery && matchCashier;
+            });
+
+            const tbody = document.getElementById('admin-members-tbody');
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-500">कोई सदस्य नहीं मिला।</td></tr>`;
+                return;
+            }
+
+            const cashierOptions = db.cashiers
+                .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`)
+                .join('');
+
+            tbody.innerHTML = list.map(m => {
+                const todayInfo = getMemberTodayPaymentInfo(m.id);
+                const totalSaved = getMemberTotalSaved(m.id);
+
+                let todayBadge = `<span class="text-xs font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">आज बाकी</span>`;
+                if (todayInfo.paid) {
+                    todayBadge = todayInfo.mode === 'ONLINE_QR'
+                        ? `<span class="text-xs font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">ऑनलाइन जमा</span>`
+                        : `<span class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">कैश जमा</span>`;
+                }
+
+                const accBadge = m.status === 'ACTIVE'
+                    ? `<span class="text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">Active</span>`
+                    : `<span class="text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-full">Blocked</span>`;
+
+                const selectHtml = `<select onchange="reassignMemberCashier('${escapeHtml(m.id)}', this.value)" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold">${
+                    db.cashiers.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === m.cashierId ? 'selected' : ''}>${escapeHtml(c.name)} (${escapeHtml(c.id)})</option>`).join('')
+                }</select>`;
+
+                return `
+                    <tr class="hover:bg-slate-50/80">
+                        <td class="py-3.5 px-4">
+                            <div class="font-bold text-slate-900">${escapeHtml(m.name)}</div>
+                            <div class="text-xs text-slate-500 font-mono">ID: ${escapeHtml(m.id)} • Pass: ${escapeHtml(m.password)} • मो: ${escapeHtml(m.mobile)}</div>
+                        </td>
+                        <td class="py-3.5 px-4">${selectHtml}</td>
+                        <td class="py-3.5 px-4 font-semibold tabular-nums">${formatINR(m.dailyAmount)}</td>
+                        <td class="py-3.5 px-4 font-extrabold text-emerald-700 tabular-nums">${formatINR(totalSaved)}</td>
+                        <td class="py-3.5 px-4 space-y-1">${todayBadge} <div>${accBadge}</div></td>
+                        <td class="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
+                            <button
+                                type="button"
+                                onclick="openAdminMemberPassbookModal('${escapeHtml(m.id)}')"
+                                class="rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-bold px-2.5 py-1.5 cursor-pointer"
+                            >
+                                पासबुक
+                            </button>
+                            <button
+                                type="button"
+                                onclick="toggleMemberStatus('${escapeHtml(m.id)}')"
+                                class="rounded-lg border ${m.status === 'ACTIVE' ? 'border-rose-200 text-rose-700 hover:bg-rose-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'} text-xs font-bold px-2.5 py-1.5 cursor-pointer"
+                            >
+                                ${m.status === 'ACTIVE' ? 'Block' : 'Active'}
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function reassignMemberCashier(memberId, newCashierId) {
+            const m = db.members.find(x => x.id === memberId);
+            if (!m || !newCashierId) return;
+            m.cashierId = newCashierId;
+            persistDatabase();
+            renderAdminDashboard();
+            showToast('कैशियर बदला गया', `${m.name} अब ${newCashierId} को आवंटित है।`);
+        }
+
+        function toggleMemberStatus(memberId) {
+            const m = db.members.find(x => x.id === memberId);
+            if (!m) return;
+            m.status = m.status === 'ACTIVE' ? 'BLOCKED' : 'ACTIVE';
+            persistDatabase();
+            renderAdminDashboard();
+            showToast('स्थिति अपडेट', `${m.name} (${m.id}) अब ${m.status} है।`);
+        }
+
+        function openAdminMemberPassbookModal(memberId) {
+            const m = db.members.find(x => x.id === memberId);
+            if (!m) return;
+            const list = getMemberTransactions(m.id);
+            document.getElementById('admin-pb-title').textContent = `${m.name} (${m.id}) — पासबुक`;
+            document.getElementById('admin-pb-sub').textContent = `कुल जमा राशि: ${formatINR(getMemberTotalSaved(m.id))} • दैनिक किस्त: ${formatINR(m.dailyAmount)}`;
+            const tbody = document.getElementById('admin-pb-tbody');
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="4" class="py-5 text-center text-slate-500">कोई लेनदेन दर्ज नहीं है।</td></tr>`;
+            } else {
+                tbody.innerHTML = list.map(tx => `
+                    <tr>
+                        <td class="py-2.5 px-3 font-mono text-xs font-bold">${escapeHtml(tx.id)}</td>
+                        <td class="py-2.5 px-3 text-xs">${escapeHtml(tx.dateHindi || tx.date)} • ${escapeHtml(tx.timeHindi || '')}</td>
+                        <td class="py-2.5 px-3 text-xs font-semibold">${tx.mode === 'ONLINE_QR' ? 'ऑनलाइन QR पेमेंट' : 'कैश वसूली'}</td>
+                        <td class="py-2.5 px-3 text-right font-extrabold text-emerald-700 tabular-nums">${formatINR(tx.amount)}</td>
+                    </tr>
+                `).join('');
+            }
+            openModal('modal-member-passbook');
+        }
+
+        function renderAdminCashiersSection() {
+            const tbody = document.getElementById('admin-cashiers-manage-tbody');
+            tbody.innerHTML = db.cashiers.map(c => {
+                const count = db.members.filter(m => m.cashierId === c.id).length;
+                return `
+                    <tr>
+                        <td class="py-3.5 px-4">
+                            <div class="font-bold text-slate-900">${escapeHtml(c.name)}</div>
+                            <div class="text-xs font-mono text-slate-500">ID: ${escapeHtml(c.id)} • Pass: ${escapeHtml(c.password)}</div>
+                        </td>
+                        <td class="py-3.5 px-4 text-xs sm:text-sm text-slate-700">${escapeHtml(c.area)}</td>
+                        <td class="py-3.5 px-4 font-bold tabular-nums">${count} सदस्य</td>
+                        <td class="py-3.5 px-4">
+                            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${c.active ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+                                ${c.active ? 'Active' : 'Blocked'}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-right">
+                            <button
+                                type="button"
+                                onclick="toggleCashierStatus('${escapeHtml(c.id)}')"
+                                class="rounded-lg border ${c.active ? 'border-rose-200 text-rose-700 hover:bg-rose-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'} text-xs font-bold px-3 py-1.5 cursor-pointer"
+                            >
+                                ${c.active ? 'Block करें' : 'Active करें'}
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            const histBody = document.getElementById('admin-settlement-history-tbody');
+            if (!db.settlements.length) {
+                histBody.innerHTML = `<tr><td colspan="4" class="py-5 text-center text-slate-500">कोई सेटलमेंट इतिहास नहीं है।</td></tr>`;
+            } else {
+                histBody.innerHTML = db.settlements.map(s => `
+                    <tr>
+                        <td class="py-3 px-4 font-mono text-xs font-bold">${escapeHtml(s.id)}</td>
+                        <td class="py-3 px-4 font-semibold">${escapeHtml(s.cashierName)} (${escapeHtml(s.cashierId)})</td>
+                        <td class="py-3 px-4 font-extrabold text-emerald-700 tabular-nums">${formatINR(s.amount)}</td>
+                        <td class="py-3 px-4 text-xs text-slate-600">${escapeHtml(s.dateHindi)} • ${escapeHtml(s.timeHindi)}</td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        function toggleCashierStatus(cashierId) {
+            const c = getCashierById(cashierId);
+            if (!c) return;
+            c.active = !c.active;
+            persistDatabase();
+            renderAdminDashboard();
+            showToast('कैशियर स्थिति बदली', `${c.name} अब ${c.active ? 'Active' : 'Blocked'} है।`);
+        }
+
+        function renderAdminTransactionsSection() {
+            const dateVal = document.getElementById('admin-tx-filter-date')?.value || '';
+            const modeVal = document.getElementById('admin-tx-filter-mode')?.value || 'ALL';
+            const cashierVal = document.getElementById('admin-tx-filter-cashier')?.value || 'ALL';
+
+            const filtered = db.transactions.filter(tx => {
+                if (dateVal && tx.date !== dateVal) return false;
+                if (modeVal !== 'ALL' && tx.mode !== modeVal) return false;
+                if (cashierVal !== 'ALL' && tx.cashierId !== cashierVal) return false;
+                return true;
+            });
+
+            const tbody = document.getElementById('admin-transactions-tbody');
+            if (!filtered.length) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-500">इस फ़िल्टर के लिए कोई लेनदेन नहीं मिला।</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(tx => {
+                const m = db.members.find(x => x.id === tx.memberId);
+                const c = getCashierById(tx.cashierId);
+                const modeBadge = tx.mode === 'ONLINE_QR'
+                    ? `<span class="text-xs font-bold bg-sky-100 text-sky-800 px-2.5 py-0.5 rounded-full">ऑनलाइन QR</span>`
+                    : `<span class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">कैश</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50/80">
+                        <td class="py-3.5 px-4 font-mono text-xs font-bold">${escapeHtml(tx.id)}</td>
+                        <td class="py-3.5 px-4 text-xs text-slate-700">${escapeHtml(tx.dateHindi || tx.date)} • ${escapeHtml(tx.timeHindi || '')}</td>
+                        <td class="py-3.5 px-4 font-semibold">${escapeHtml(m ? m.name : tx.memberId)} <span class="text-xs font-mono text-slate-500">(${escapeHtml(tx.memberId)})</span></td>
+                        <td class="py-3.5 px-4 text-xs font-semibold text-slate-700">${escapeHtml(c ? c.name : tx.cashierId)}</td>
+                        <td class="py-3.5 px-4">${modeBadge}</td>
+                        <td class="py-3.5 px-4 font-extrabold text-emerald-700 tabular-nums">${formatINR(tx.amount)}</td>
+                        <td class="py-3.5 px-4 text-right">
+                            <button
+                                type="button"
+                                onclick="openReceiptModalById('${escapeHtml(tx.id)}')"
+                                class="rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-bold px-2.5 py-1.5 cursor-pointer"
+                            >
+                                रसीद
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // UPI QR Settings Modal (Admin)
+        function openUpiSettingsModal() {
+            document.getElementById('upi-merchant-input').value = db.upiSettings.merchantName || 'VK Small Finance';
+            document.getElementById('upi-id-input').value = db.upiSettings.upiId || 'vksmallfinance@upi';
+            openModal('modal-upi-settings');
+        }
+
+        function handleSaveUpiSettings(event) {
+            event.preventDefault();
+            const merchant = document.getElementById('upi-merchant-input').value.trim();
+            const upiId = document.getElementById('upi-id-input').value.trim();
+            if (!merchant || !upiId) return;
+
+            db.upiSettings.merchantName = merchant;
+            db.upiSettings.upiId = upiId;
+            persistDatabase();
+            closeModal('modal-upi-settings');
+            renderAdminDashboard();
+            showToast('UPI सेटिंग्स सेव', `${merchant} (${upiId}) अपडेट हो गया है।`);
+        }
+
+        // =========================================================
+        // BOOTSTRAP
+        // =========================================================
+        (function startApp() {
+            const loginDateEl = document.getElementById('login-today-label');
+            if (loginDateEl) loginDateEl.textContent = TODAY_HINDI;
+
+            if (session) {
+                renderPortalForSession();
+            } else {
+                showLoginView();
+            }
+        })();
+    </script>
+</body>
+</html>
